@@ -53,8 +53,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build, test and lint Android
         working-directory: android
-        run: bash gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
+        run: bash gradlew :app:assembleDebug :app:assembleDemo :app:testDebugUnitTest :app:lintDebug :app:lintDemo --console=plain
       - uses: actions/upload-artifact@v4
         with:
-          name: calendar-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: calendar-android-demo
+          path: android/app/build/outputs/apk/demo/*.apk
