@@ -23,7 +23,7 @@ const server = http.createServer(async (req, res) => {
 
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const origin = process.env.BROWSER_SITE_ORIGIN || `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({
     headless: true, executablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
   });

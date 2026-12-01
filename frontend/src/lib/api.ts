@@ -106,7 +106,10 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: nu
       throw new ApiError('timeout', 'Сервер не ответил вовремя. Повторите попытку.');
     }
     if (error instanceof ApiError) throw error;
-    throw new ApiError('network', 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.');
+    const tailnetHint = /^https:\/\/[^/]+\.ts\.net\/?$/.test(BASE_URL)
+      ? ' Если на устройстве включён Tailscale, проверьте разрешение «Локальная сеть» для этого сайта в настройках браузера.'
+      : '';
+    throw new ApiError('network', 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.' + tailnetHint);
   } finally { clearTimeout(timer); }
 }
 
