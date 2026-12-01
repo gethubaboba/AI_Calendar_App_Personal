@@ -1,0 +1,2 @@
+<!-- Runtime server selection is restricted to RFC 1918 IPv4 for HTTP. -->
+<network-security-config><base-config cleartextTrafficPermitted="true" /></network-security-config>

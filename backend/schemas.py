@@ -5,8 +5,30 @@ schemas.py — Pydantic-схемы для валидации запросов и
 # Импортируем типы под алиасами, чтобы имена полей (date, time) не конфликтовали
 # с именами типов в Pydantic v2 при разрешении аннотаций.
 import datetime as _dt
-from typing import Optional, List, Literal
-from pydantic import BaseModel, EmailStr, Field
+from typing import Optional, List, Literal, Annotated
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, AfterValidator, BeforeValidator, model_validator
+from password_policy import validate_password
+
+def reject_nul(value):
+    if isinstance(value, str) and "\x00" in value:
+        raise ValueError("Текст содержит недопустимый символ")
+    return value
+
+
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512), BeforeValidator(reject_nul)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255), BeforeValidator(reject_nul)]
+Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=512), BeforeValidator(reject_nul)]
+Text = Annotated[str, StringConstraints(max_length=100000), BeforeValidator(reject_nul)]
+NewPassword = Annotated[str, AfterValidator(validate_password)]
+
+
+class PartialUpdate(BaseModel):
+    @model_validator(mode="after")
+    def reject_required_null(self):
+        for field in self.model_fields_set & {"title", "name", "text", "date", "type"}:
+            if getattr(self, field) is None:
+                raise ValueError(f"Поле {field} не может быть null")
+        return self
 
 
 # Удобные псевдонимы
@@ -21,8 +43,8 @@ DateTime = _dt.datetime
 
 class UserCreate(BaseModel):
     email: EmailStr
-    name: str
-    password: str
+    name: Name
+    password: NewPassword
 
 
 class UserLogin(BaseModel):
@@ -40,9 +62,9 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class UserUpdate(BaseModel):
-    name: Optional[str] = None
-    avatar_url: Optional[str] = None
+class UserUpdate(PartialUpdate):
+    name: Optional[Name] = None
+    avatar_url: Optional[Link] = None
 
 
 # ─────────────────────────────────────────────
@@ -53,6 +75,7 @@ class Token(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    recovery_token: Optional[str] = None
 
 
 class TokenRefresh(BaseModel):
@@ -90,7 +113,7 @@ class PasswordForgot(BaseModel):
 
 class PasswordReset(BaseModel):
     token: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=12, max_length=72)
+    new_password: NewPassword
 
 
 class AuthMessage(BaseModel):
@@ -105,24 +128,24 @@ EventType = Literal["meeting", "task", "note"]
 
 
 class EventCreate(BaseModel):
-    title: str
-    description: Optional[str] = None
+    title: Title
+    description: Optional[Text] = None
     date: Date
     start_time: Optional[Time] = None
     end_time: Optional[Time] = None
     type: EventType = "task"
-    link: Optional[str] = None
+    link: Optional[Link] = None
     template_id: Optional[int] = None
 
 
-class EventUpdate(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
+class EventUpdate(PartialUpdate):
+    title: Optional[Title] = None
+    description: Optional[Text] = None
     date: Optional[Date] = None
     start_time: Optional[Time] = None
     end_time: Optional[Time] = None
     type: Optional[EventType] = None
-    link: Optional[str] = None
+    link: Optional[Link] = None
 
 
 class EventOut(BaseModel):
@@ -146,14 +169,14 @@ class EventOut(BaseModel):
 # ─────────────────────────────────────────────
 
 class NoteCreate(BaseModel):
-    title: str = "Без названия"
-    text: str
+    title: Title = "Без названия"
+    text: Text
     note_date: Optional[str] = None   # строка "YYYY-MM-DD", конвертируется в роутере
 
 
-class NoteUpdate(BaseModel):
-    title: Optional[str] = None
-    text: Optional[str] = None
+class NoteUpdate(PartialUpdate):
+    title: Optional[Title] = None
+    text: Optional[Text] = None
     note_date: Optional[str] = None   # строка "YYYY-MM-DD", конвертируется в роутере
 
 
@@ -173,11 +196,11 @@ class NoteOut(BaseModel):
 # ─────────────────────────────────────────────
 
 class TemplateCreate(BaseModel):
-    title: str
+    title: Title
     type: EventType = "task"
-    default_duration: Optional[int] = None
-    description: Optional[str] = None
-    link: Optional[str] = None
+    default_duration: Optional[int] = Field(default=None, ge=1, le=1440)
+    description: Optional[Text] = None
+    link: Optional[Link] = None
 
 
 class TemplateOut(BaseModel):

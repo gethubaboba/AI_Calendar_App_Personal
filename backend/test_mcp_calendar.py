@@ -125,7 +125,7 @@ class MCPTest(unittest.TestCase):
             self.assertEqual(db.query(models.Event).count(), 2)
 
     def test_event_update_and_invalid_text(self):
-        for title in ["x" + " " * 512, "bad\x00text"]:
+        for title in ["x" * 513, "bad\x00text"]:
             self.assertTrue(self.propose(kind="event", action="update", entry_id=self.mine,
                                          fields={"title": title})["isError"])
         preview = self.propose(kind="event", action="update", entry_id=self.mine,

@@ -91,6 +91,35 @@ class MFATest(unittest.TestCase):
         status = self.client.get("/api/auth/mfa/status").json()
         self.assertEqual(status, {"enabled": False, "recovery_codes_remaining": 0})
 
+    def test_last_recovery_code_can_replace_lost_factor(self):
+        _, enrolled = self.enroll()
+        last = enrolled["recovery_codes"][-1]
+        with SessionLocal() as db:
+            user = db.get(User, self.uid)
+            user.mfa_recovery_hashes = [mfa.digest(last.replace("-", ""))]
+            db.commit()
+        signed = self.verify(self.challenge(), last)
+        self.use_tokens(signed)
+        self.assertEqual(self.client.get("/api/auth/mfa/status").json()["recovery_codes_remaining"], 0)
+        proof = signed["recovery_token"]
+        self.assertTrue(proof.startswith("recover-"))
+        # A management proof cannot authenticate, refresh, or be replayed as a login code.
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": "Bearer " + proof}).status_code, 401)
+        self.post("refresh", {"refresh_token": proof}, 401)
+        self.post("mfa/disable", {"password": "incorrect", "code": proof}, 401)
+        disabled = self.post("mfa/disable", {"password": self.credentials["password"], "code": proof})
+        self.use_tokens(disabled)
+        self.assertFalse(self.client.get("/api/auth/mfa/status").json()["enabled"])
+        self.post("mfa/disable", {"password": self.credentials["password"], "code": proof}, 409)
+        self.setup_secret()
+
+    def test_factor_recovery_proof_expires(self):
+        _, enrolled = self.enroll()
+        signed = self.verify(self.challenge(), enrolled["recovery_codes"][0])
+        self.use_tokens(signed)
+        self.now += timedelta(seconds=301)
+        self.post("mfa/disable", {"password": self.credentials["password"], "code": signed["recovery_token"]}, 401)
+
     def test_setup_reauth_encryption_expiry_and_pending_state(self):
         self.post("mfa/setup", {"password": "incorrect"}, 401)
         secret = self.setup_secret()

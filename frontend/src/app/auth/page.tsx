@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { apiLogin, apiRegister, apiMfaVerify, tokens } from '@/lib/api';
+import { apiLogin, apiRegister, apiMfaVerify, tokens, factorRecovery } from '@/lib/api';
 
 export default function AuthPage() {
   const router = useRouter();
@@ -36,7 +36,8 @@ export default function AuthPage() {
         return;
       }
       tokens.set(result.access_token, result.refresh_token);
-      router.push('/dashboard');
+      factorRecovery.token = result.recovery_token ?? '';
+      router.push(result.recovery_token ? '/security' : '/dashboard');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Ошибка входа');
     } finally {
@@ -113,12 +114,15 @@ export default function AuthPage() {
               <input
                 id="auth-password"
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={mode === 'register' ? 12 : undefined}
+                maxLength={mode === 'register' ? 72 : undefined}
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent"
               />
+              {mode === 'register' && <p className="text-xs text-slate-500 mt-1">От 12 символов, до 72 байт UTF-8. Используйте непростой пароль.</p>}
             </div>
 
             </>}

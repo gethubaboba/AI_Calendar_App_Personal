@@ -1,0 +1,27 @@
+# Core demonstration mode; the model is optional and is started separately.
+# docker compose -f docker-compose.yml -f compose.public.yml -f compose.demo.yml up -d --build postgres backend public-api
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+  backend:
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    volumes: !reset []
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+  public-api:
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client; c=http.client.HTTPConnection('127.0.0.1',8010,timeout=3); c.request('GET','/api/auth/me'); assert c.getresponse().status == 401"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import Header from '@/components/Header';
-import { apiGetMe, apiMfaStatus, apiMfaSetup, apiMfaEnable, apiMfaDisable, tokens, type MfaStatus } from '@/lib/api';
+import { apiGetMe, apiMfaStatus, apiMfaSetup, apiMfaEnable, apiMfaDisable, tokens, factorRecovery, type MfaStatus } from '@/lib/api';
 
 export default function SecurityPage() {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function SecurityPage() {
     } finally { setLoading(false); }
   };
   useEffect(() => {
-    if (!tokens.getAccess()) { router.replace('/auth'); return; }
+    if (!tokens.hasSession()) { router.replace('/auth'); return; }
     load().catch(err => setError(err instanceof Error ? err.message : 'Не удалось загрузить настройки'));
   }, []);
 
@@ -38,7 +38,7 @@ export default function SecurityPage() {
     setBusy(true); setError(''); setMessage('');
     try {
       if (status?.enabled) {
-        const result = await apiMfaDisable(password, code.trim());
+        const result = await apiMfaDisable(password, code.trim() || factorRecovery.token);
         tokens.set(result.access_token, result.refresh_token);
         setStatus({ enabled: false, recovery_codes_remaining: 0 });
         setMessage('Двухфакторная аутентификация отключена. Другие сеансы завершены.');
@@ -92,7 +92,8 @@ export default function SecurityPage() {
           </div>}
           {(status.enabled || setup) && <div>
             <label htmlFor="confirmation-code" className="block text-sm mb-1">{status.enabled ? 'Код аутентификатора или резервный код' : 'Шестизначный код аутентификатора'}</label>
-            <input id="confirmation-code" autoComplete="one-time-code" inputMode={status.enabled ? 'text' : 'numeric'} maxLength={64} required value={code} onChange={e => setCode(e.target.value)} className={inputClass} />
+            <input id="confirmation-code" autoComplete="one-time-code" inputMode={status.enabled ? 'text' : 'numeric'} maxLength={64} required={!status.enabled || !factorRecovery.token} value={code} onChange={e => setCode(e.target.value)} className={inputClass} />
+            {status.enabled && factorRecovery.token && <p className="text-sm text-slate-600 mt-2">Вы вошли резервным кодом. В течение 5 минут можно отключить утраченный фактор по паролю, оставив код пустым. Затем настройте новый аутентификатор и сохраните новые резервные коды. Не обновляйте страницу до завершения.</p>}
           </div>}
           <button disabled={busy} type="submit" className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white disabled:opacity-60">{busy ? 'Сохранение…' : status.enabled ? 'Отключить двухфакторную аутентификацию' : setup ? 'Подтвердить и включить' : 'Настроить аутентификатор'}</button>
           {setup && <button disabled={busy} type="button" onClick={() => { setSetup(null); setCode(''); setError(''); }} className="block text-sm text-slate-600">Отменить настройку</button>}

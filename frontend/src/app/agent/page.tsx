@@ -15,6 +15,9 @@ export default function AgentPage() {
   const [mode, setMode] = useState<'advice' | 'propose'>('advice');
   const [proposal, setProposal] = useState<AgentProposal | null>(null);
   const [rowErrors, setRowErrors] = useState<{ row: number; error: string }[]>([]);
+  const [profileError, setProfileError] = useState('');
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   function resetPreview() {
     setProposal(null);
@@ -50,9 +53,15 @@ export default function AgentPage() {
   }
 
   useEffect(() => {
-    if (!tokens.getAccess()) { router.push('/auth'); return; }
-    apiGetMe().then(user => setName(user.name)).catch(() => router.push('/auth'));
-  }, [router]);
+    if (!tokens.hasSession()) { router.replace('/auth'); return; }
+    let active = true;
+    setProfileLoading(true);
+    setProfileError('');
+    apiGetMe().then(user => { if (active) setName(user.name); })
+      .catch(err => { if (active) setProfileError(err.message); })
+      .finally(() => { if (active) setProfileLoading(false); });
+    return () => { active = false; };
+  }, [router, profileAttempt]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -76,6 +85,11 @@ export default function AgentPage() {
         onLogout={() => { tokens.clear(); router.push('/auth'); }} />
       <main className="mx-auto max-w-2xl p-4 sm:p-6">
         <h1 className="text-xl font-semibold">Ассистент календаря</h1>
+        {profileError && <p role="alert" className="mt-3 text-red-700">
+          Не удалось загрузить профиль. {profileError}{' '}
+          <button disabled={profileLoading} onClick={() => setProfileAttempt(value => value + 1)}
+            className="underline">Повторить загрузку профиля</button>
+        </p>}
         <form onSubmit={submit} className="mt-4 space-y-3">
           <label className="block">Режим <select disabled={loading} value={mode}
             onChange={e => { setMode(e.target.value === 'advice' ? 'advice' : 'propose'); resetPreview(); }}>

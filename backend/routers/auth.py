@@ -9,6 +9,8 @@ GET  /api/auth/me        — информация о текущем пользо
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+import secrets
+from datetime import timedelta
 
 from db import get_session
 import models
@@ -100,8 +102,16 @@ def verify_mfa(data: schemas.MFAVerify, db: Session = Depends(get_session)):
             or challenge.auth_version != user.auth_version
             or challenge.expires_at <= mfa.utcnow() or challenge.attempts >= mfa.MAX_FAILURES):
         raise HTTPException(401, "Запрос входа истёк. Введите пароль снова.")
-    mfa.accept_factor(db, user, data.code, challenge)
+    used_recovery = mfa.accept_factor(db, user, data.code, challenge)
     tokens = issue_tokens(user, mfa=True)
+    if used_recovery:
+        # A narrowly scoped, single-use proof lets a user who used their last
+        # recovery code replace a lost factor. It never authenticates API calls.
+        proof = secrets.token_urlsafe(32)
+        db.add(models.MFAChallenge(token_hash=mfa.digest("disable:" + proof), user_id=user.id,
+                                  auth_version=user.auth_version,
+                                  expires_at=mfa.utcnow() + timedelta(seconds=300)))
+        tokens.recovery_token = "recover-" + proof
     db.delete(challenge)
     db.commit()
     return tokens

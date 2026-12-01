@@ -49,7 +49,7 @@ export default function DashboardPage() {
   const [noteSaving, setNoteSaving] = useState(false);
 
   useEffect(() => {
-    if (!tokens.getAccess()) { router.push('/auth'); return; }
+    if (!tokens.hasSession()) { router.replace('/auth'); return; }
     apiGetMe()
       .then(u => setUserName(u.name))
       .catch(() => setUserName(''));

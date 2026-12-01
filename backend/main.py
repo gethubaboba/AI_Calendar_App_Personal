@@ -44,6 +44,11 @@ async def private_password_validation(request, exc):
             "detail": "Проверьте адрес, ссылку и новый пароль. Пароль должен содержать от 12 символов "
                       "и занимать не более 72 байт UTF-8."
         })
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse(status_code=422, content={"detail": [
+            {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
+            for error in exc.errors()
+        ]})
     return await request_validation_exception_handler(request, exc)
 
 

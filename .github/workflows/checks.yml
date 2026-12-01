@@ -1,0 +1,58 @@
+name: Core application checks
+on:
+  push:
+    paths: ['backend/**', 'android/**', '.github/workflows/checks.yml']
+  pull_request:
+    paths: ['backend/**', 'android/**', '.github/workflows/checks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: calendar_test
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: calendar_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U calendar_test -d calendar_test'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://calendar_test:disposable-test-only@localhost:5432/calendar_test
+      MFA_TEST_DATABASE_URL: postgresql://calendar_test:disposable-test-only@localhost:5432/calendar_test
+      RESET_TEST_DATABASE_URL: postgresql://calendar_test:disposable-test-only@localhost:5432/calendar_test
+      SECRET_KEY: ci-disposable-test-signing-key-not-for-deployment
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - run: python -m unittest discover -v
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build, test and lint Android
+        working-directory: android
+        run: bash gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calendar-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk

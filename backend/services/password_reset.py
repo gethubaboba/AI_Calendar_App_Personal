@@ -13,6 +13,7 @@ from auth import hash_password
 from db import SessionLocal
 from models import MFAChallenge, PasswordResetMailSlot, PasswordResetRate, PasswordResetToken, User
 from services.reset_mail import send_reset_mail
+from password_policy import validate_password
 
 logger = logging.getLogger(__name__)
 REQUEST_MESSAGE = "Если для этого адреса доступно восстановление, мы отправим инструкции на почту."
@@ -25,11 +26,6 @@ GLOBAL_MINUTE_LIMIT = 10
 GLOBAL_HOURLY_LIMIT = 100
 LEASE_SECONDS = 60
 RATE_LOCK_ID = 1347572564
-COMMON_PASSWORDS = {
-    "password1234", "password12345", "password123456", "password123!",
-    "qwerty123456", "qwerty12345678", "123456789012", "123456789012345",
-    "letmein123456", "admin12345678", "changeme12345",
-}
 
 
 def utcnow():
@@ -147,15 +143,9 @@ def deliver_reset(email, config, slot_id, owner):
 
 def validate_new_password(password):
     try:
-        byte_length = len(password.encode("utf-8"))
-    except UnicodeError:
-        raise HTTPException(422, "Пароль должен содержать допустимые символы UTF-8.") from None
-    if (not 12 <= len(password) <= 72 or byte_length > 72
-            or len(password.strip()) < 12 or "\x00" in password
-            or password.isdigit() or len(set(password)) < 4
-            or password.casefold() in COMMON_PASSWORDS):
-        raise HTTPException(422, "Используйте пароль от 12 символов, до 72 байт UTF-8. "
-                            "Простой или распространённый пароль не подходит.")
+        validate_password(password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 def reset_password(db, token, new_password):

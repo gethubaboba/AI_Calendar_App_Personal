@@ -13,89 +13,193 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 // ── Хранение токенов ──────────────────────────────────────────────────────────
 
+function createSessionId(): string {
+  return crypto.getRandomValues(new Uint32Array(4)).join('-');
+}
+
+// Short-lived factor recovery proof stays only in this tab's memory.
+export const factorRecovery = { token: '' };
+
 export const tokens = {
   getAccess:   () => (typeof window !== 'undefined' ? localStorage.getItem('access_token')  : null),
   getRefresh:  () => (typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null),
+  hasSession: () => Boolean(tokens.getAccess() || tokens.getRefresh()),
   set: (access: string, refresh: string) => {
+    factorRecovery.token = '';
     localStorage.setItem('access_token',  access);
     localStorage.setItem('refresh_token', refresh);
+    localStorage.setItem('auth_session', createSessionId());
   },
   clear: () => {
+    factorRecovery.token = '';
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
+    localStorage.removeItem('auth_session');
   },
 };
 
 // ── Базовый fetch ─────────────────────────────────────────────────────────────
 
-async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<Response> {
+export type ApiErrorKind = 'network' | 'timeout' | 'http' | 'auth' | 'session-changed' | 'protocol';
+
+export class ApiError extends Error {
+  constructor(public readonly kind: ApiErrorKind, message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type SessionSnapshot = { access: string | null; refresh: string | null; id: string | null };
+type ApiResponse = { status: number; ok: boolean; data: any };
+
+function sessionSnapshot(): SessionSnapshot {
+  const access = tokens.getAccess();
+  const refresh = tokens.getRefresh();
+  let id = typeof window === 'undefined' ? null : localStorage.getItem('auth_session');
+  if (!id && (access || refresh)) {
+    id = createSessionId();
+    localStorage.setItem('auth_session', id);
+  }
+  return { access, refresh, id };
+}
+
+function assertSession(session: SessionSnapshot) {
+  if (sessionSnapshot().id !== session.id) {
+    throw new ApiError('session-changed', 'Сеанс изменился. Повторите действие.');
+  }
+}
+
+function unchanged(session: SessionSnapshot) {
+  const current = sessionSnapshot();
+  return current.id === session.id && current.access === session.access && current.refresh === session.refresh;
+}
+
+function expireSession(session: SessionSnapshot): never {
+  assertSession(session);
+  if (unchanged(session)) {
+    tokens.clear();
+    if (typeof window !== 'undefined') {
+      window.location.assign(`${process.env.NEXT_PUBLIC_APP_BASE_PATH ?? ''}/auth/`);
+    }
+  }
+  throw new ApiError('auth', 'Сессия истекла. Войдите снова.', 401);
+}
+
+async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number): Promise<ApiResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    let data;
+    // Keep the timer alive while reading the body as well as waiting for headers.
+    const body = response.status === 204 ? '' : await response.text();
+    if (!body && response.ok && response.status !== 204) {
+      throw new ApiError('protocol', 'Сервер вернул пустой ответ. Повторите попытку.');
+    }
+    try { data = body ? JSON.parse(body) : undefined; }
+    catch {
+      if (response.ok) throw new ApiError('protocol', 'Сервер вернул некорректный ответ. Повторите попытку.');
+    }
+    return { status: response.status, ok: response.ok, data };
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error('Сервер не ответил вовремя. Проверьте подключение и повторите попытку.');
+      throw new ApiError('timeout', 'Сервер не ответил вовремя. Повторите попытку.');
     }
-    throw error;
+    if (error instanceof ApiError) throw error;
+    throw new ApiError('network', 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.');
   } finally { clearTimeout(timer); }
 }
 
-async function tryRefresh(): Promise<boolean> {
-  const refresh = tokens.getRefresh();
-  if (!refresh) return false;
-  try {
-    const res = await fetchWithTimeout(`${BASE_URL}/api/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh }),
-    }, 20000);
-    if (!res.ok) return false;
-    const data = await res.json();
-    tokens.set(data.access_token, data.refresh_token);
-    return true;
-  } catch {
-    return false;
+function httpError(res: ApiResponse): ApiError {
+  const detail = res.data?.detail;
+  let message: string;
+  if (typeof detail === 'string') {
+    message = detail;
+  } else if (Array.isArray(detail)) {
+    // FastAPI validation error: [{loc, msg, type}, ...]
+    message = detail.map((d: { msg?: string; loc?: string[] }) =>
+      `${d.loc?.slice(1).join('.') ?? ''}: ${d.msg ?? ''}`
+    ).join(' | ');
+  } else {
+    message = `Ошибка ${res.status}`;
   }
+  return new ApiError('http', message, res.status);
 }
 
-async function request<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
-  const access = tokens.getAccess();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(access ? { Authorization: `Bearer ${access}` } : {}),
-    ...(options.headers as Record<string, string> ?? {}),
-  };
+let refreshFlight: { session: SessionSnapshot; promise: Promise<SessionSnapshot> } | null = null;
 
-  const res = await fetchWithTimeout(`${BASE_URL}${path}`, { ...options, headers }, path.startsWith('/api/auth/') ? 20000 : 120000);
-
-  if (res.status === 401 && retry && path !== '/api/auth/login') {
-    const refreshed = await tryRefresh();
-    if (refreshed) return request<T>(path, options, false);
-    tokens.clear();
-    window.location.href = `${process.env.NEXT_PUBLIC_APP_BASE_PATH ?? ''}/auth/`;
-    throw new Error('Unauthorized');
+async function refreshSession(session: SessionSnapshot): Promise<SessionSnapshot> {
+  assertSession(session);
+  if (!unchanged(session)) return sessionSnapshot();
+  if (!session.refresh) return expireSession(session);
+  if (refreshFlight?.session.id === session.id && refreshFlight.session.refresh === session.refresh) {
+    return refreshFlight.promise;
   }
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({ detail: 'Ошибка сервера' }));
-    const detail = body.detail;
-    let message: string;
-    if (typeof detail === 'string') {
-      message = detail;
-    } else if (Array.isArray(detail)) {
-      // FastAPI validation error: [{loc, msg, type}, ...]
-      message = detail.map((d: { msg?: string; loc?: string[] }) =>
-        `${d.loc?.slice(1).join('.') ?? ''}: ${d.msg ?? ''}`
-      ).join(' | ');
-    } else {
-      message = `Ошибка ${res.status}`;
+  const promise = (async () => {
+    const res = await fetchWithTimeout(`${BASE_URL}/api/auth/refresh`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh }),
+    }, 20000);
+    assertSession(session);
+    if (!unchanged(session)) return sessionSnapshot();
+    if (res.status === 401) return expireSession(session);
+    if (!res.ok) throw httpError(res);
+    if (typeof res.data?.access_token !== 'string' || !res.data.access_token ||
+        typeof res.data?.refresh_token !== 'string' || !res.data.refresh_token) {
+      throw new ApiError('protocol', 'Не удалось прочитать обновлённую сессию. Повторите попытку.');
     }
-    throw new Error(message);
-  }
+    // A refresh keeps the session identity. Login and MFA replacement create a new one.
+    localStorage.setItem('access_token', res.data.access_token);
+    localStorage.setItem('refresh_token', res.data.refresh_token);
+    return sessionSnapshot();
+  })();
+  refreshFlight = { session, promise };
+  try { return await promise; }
+  finally { if (refreshFlight?.promise === promise) refreshFlight = null; }
+}
 
-  if (res.status === 204) return undefined as T;
-  return res.json();
+async function request<T>(path: string, options: RequestInit = {}, authenticated = true): Promise<T> {
+  let session = sessionSnapshot();
+  if (authenticated && !session.access) session = await refreshSession(session);
+  const method = (options.method ?? 'GET').toUpperCase();
+  const read = method === 'GET';
+  const modelRequest = path === '/api/ai/analyze';
+  const maxAttempts = read && !modelRequest ? 3 : 1;
+  let refreshed = false;
+  let attempt = 0;
+  while (true) {
+    if (authenticated) assertSession(session);
+    const headers = new Headers(options.headers);
+    if (options.body != null && !headers.has('Content-Type') && typeof options.body === 'string') {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (authenticated && session.access) headers.set('Authorization', `Bearer ${session.access}`);
+    let res: ApiResponse;
+    try {
+      res = await fetchWithTimeout(`${BASE_URL}${path}`, { ...options, headers },
+        read && !modelRequest ? 15000 : path.startsWith('/api/auth/') ? 20000 : 120000);
+    } catch (error) {
+      if (authenticated) assertSession(session);
+      if (!(error instanceof ApiError) || !['network', 'timeout'].includes(error.kind) ||
+          ++attempt >= maxAttempts) throw error;
+      await new Promise(resolve => setTimeout(resolve, attempt === 1 ? 250 : 750));
+      continue;
+    }
+    if (authenticated) assertSession(session);
+    if (authenticated && res.status === 401 && !refreshed) {
+      session = await refreshSession(session);
+      refreshed = true;
+      if (read) continue;
+      // Mutations may have side effects. Let the user submit again after recovery.
+      throw new ApiError('http', `${httpError(res).message} Сессия обновлена. Повторите действие.`, 401);
+    }
+    if ([502, 503, 504].includes(res.status) && ++attempt < maxAttempts) {
+      await new Promise(resolve => setTimeout(resolve, attempt === 1 ? 250 : 750));
+      continue;
+    }
+    if (!res.ok) throw httpError(res);
+    return res.data as T;
+  }
 }
 
 export type AgentProposal = { id: string; changes: {
@@ -151,6 +255,7 @@ function mapNote(n: Record<string, unknown>): Note {
 // ── AUTH ──────────────────────────────────────────────────────────────────────
 
 export interface AuthResult {
+  recovery_token?: string | null;
   access_token: string;
   refresh_token: string;
 }
@@ -167,13 +272,13 @@ export function apiMfaStatus(): Promise<MfaStatus> {
   return request('/api/auth/mfa/status');
 }
 export function apiMfaSetup(password: string): Promise<{ secret: string; otpauth_uri: string }> {
-  return request('/api/auth/mfa/setup', { method: 'POST', body: JSON.stringify({ password }) }, false);
+  return request('/api/auth/mfa/setup', { method: 'POST', body: JSON.stringify({ password }) });
 }
 export function apiMfaEnable(code: string): Promise<AuthResult & { recovery_codes: string[] }> {
-  return request('/api/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code }) }, false);
+  return request('/api/auth/mfa/enable', { method: 'POST', body: JSON.stringify({ code }) });
 }
 export function apiMfaDisable(password: string, code: string): Promise<AuthResult> {
-  return request('/api/auth/mfa/disable', { method: 'POST', body: JSON.stringify({ password, code }) }, false);
+  return request('/api/auth/mfa/disable', { method: 'POST', body: JSON.stringify({ password, code }) });
 }
 export function apiMfaVerify(challenge_token: string, code: string): Promise<AuthResult> {
   return request('/api/auth/mfa/verify', { method: 'POST', body: JSON.stringify({ challenge_token, code }) }, false);
@@ -183,14 +288,14 @@ export async function apiRegister(email: string, name: string, password: string)
   return request<AuthResult>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify({ email, name, password }),
-  });
+  }, false);
 }
 
 export async function apiLogin(email: string, password: string): Promise<LoginResult> {
   return request<LoginResult>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  });
+  }, false);
 }
 
 export interface UserProfile {

@@ -2,6 +2,10 @@
 
 [Установка и запуск](../README.md) · [Аудит исправлений](fullstack_audit.md)
 
+[Полный аудит курсовой работы — 26.11.2026](coursework_audit_2026-11-26.md)
+
+[Стабилизация web и Android к показу 4 декабря — результаты 01.12.2026](stabilization_2026-12-01.md)
+
 [Метрики и локальный мониторинг](backend_metrics.md)
 
 [Публикация сайта через GitHub Pages и Tailscale Funnel](pages_tailscale.md)

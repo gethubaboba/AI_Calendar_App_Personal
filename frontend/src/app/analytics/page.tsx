@@ -34,6 +34,8 @@ export default function AnalyticsPage() {
   const [userName, setUserName] = useState('');
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const today = new Date();
 
@@ -60,7 +62,7 @@ export default function AnalyticsPage() {
 
   // Проверка авторизации
   useEffect(() => {
-    if (!tokens.getAccess()) { router.push('/auth'); return; }
+    if (!tokens.hasSession()) { router.replace('/auth'); return; }
     apiGetMe()
       .then(u => setUserName(u.name))
       .catch(() => setUserName(''));
@@ -70,12 +72,13 @@ export default function AnalyticsPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoadError('');
     apiFetchAnalytics(fromStr, toStr)
       .then(data => { if (active) setAnalytics(data); })
-      .catch(() => { if (active) setAnalytics(null); })
+      .catch(error => { if (active) setLoadError(error instanceof Error ? error.message : 'Ошибка загрузки'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [fromStr, toStr]);
+  }, [fromStr, toStr, loadAttempt]);
 
   // Данные для pie chart
   const pieData = useMemo(() => {
@@ -153,7 +156,7 @@ export default function AnalyticsPage() {
 
         {loading ? (
           <div className="flex items-center justify-center py-20 text-slate-400 text-sm">Загрузка...</div>
-        ) : !analytics ? <p role="alert">Не удалось загрузить аналитику. <button onClick={() => window.location.reload()}>Повторить</button></p> : (
+        ) : loadError || !analytics ? <p role="alert">Не удалось загрузить аналитику. {loadError} <button onClick={() => setLoadAttempt(value => value + 1)}>Повторить</button></p> : (
           <div className="flex flex-col gap-6">
             {/* AI Анализ */}
             <AIWidget />

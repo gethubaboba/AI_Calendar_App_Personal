@@ -65,3 +65,23 @@ class CalendarTest(unittest.TestCase):
         self.call("DELETE", path, 204)
         self.assertEqual([], self.call("GET", "notifications?today=2026-11-10", 200))
         self.call("DELETE", f"notes/{note['id']}", 204)
+
+    def test_validation_prevents_invalid_database_writes(self):
+        self.register()
+        for value in ("", "   ", "x" * 513, "bad\x00text"):
+            self.call("POST", "events", 422, json={"title": value, "date": "2026-12-04"})
+            self.call("POST", "notes", 422, json={"title": value, "text": "Text"})
+        event = self.call("POST", "events", 201, json={"title": "  Meeting  ", "date": "2026-12-04"})
+        self.assertEqual("Meeting", event["title"])
+        for field in ("title", "date", "type"):
+            self.call("PUT", f"events/{event['id']}", 422, json={field: None})
+        note = self.call("POST", "notes", 201, json={"text": "Text", "note_date": "2026-12-04"})
+        self.call("PUT", f"notes/{note['id']}", 422, json={"text": None})
+        self.assertIsNone(self.call("PUT", f"notes/{note['id']}", 200, json={"note_date": None})["date"])
+
+    def test_registration_password_policy_is_private(self):
+        for password in ("", "short", "password1234", "я" * 40, "bad\x00password-more"):
+            response = self.client.post("/api/auth/register", json={"email": f"{uuid4().hex}@example.com", "name": "QA", "password": password})
+            self.assertEqual(422, response.status_code)
+            self.assertNotIn('"input"', response.text)
+        self.call("POST", "auth/register", 422, json={"email": f"{uuid4().hex}@example.com", "name": "   ", "password": "Valid-password-42!"})

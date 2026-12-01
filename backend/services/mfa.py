@@ -113,14 +113,14 @@ def accept_factor(db, user, code, challenge=None):
                 user.mfa_recovery_hashes = [entry for entry in user.mfa_recovery_hashes if entry != stored]
                 user.mfa_failures = 0
                 user.mfa_locked_until = None
-                return
+                return True
     else:
         step = totp_step(user.mfa_secret, code.strip(), user.mfa_last_step)
         if step is not None:
             user.mfa_last_step = step
             user.mfa_failures = 0
             user.mfa_locked_until = None
-            return
+            return False
     failed_attempt(db, user, "mfa", challenge)
 
 
@@ -167,7 +167,17 @@ def disable(db, user, password, code):
     if not user.mfa_enabled:
         raise HTTPException(409, "Двухфакторная аутентификация уже выключена")
     require_password(db, user, password)
-    accept_factor(db, user, code)
+    if code.startswith("recover-"):
+        check_limit(user, "mfa")
+        try:
+            proof_hash = digest("disable:" + code[8:])
+        except UnicodeError:
+            failed_attempt(db, user, "mfa")
+        proof = db.query(MFAChallenge).filter_by(token_hash=proof_hash, user_id=user.id).with_for_update().first()
+        if (proof is None or proof.auth_version != user.auth_version or proof.expires_at <= utcnow()):
+            failed_attempt(db, user, "mfa")
+    else:
+        accept_factor(db, user, code)
     user.mfa_enabled = False
     user.mfa_secret = None
     user.mfa_pending_secret = None
