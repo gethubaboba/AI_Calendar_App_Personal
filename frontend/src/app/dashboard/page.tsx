@@ -397,8 +397,8 @@ export default function DashboardPage() {
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
               />
               {noteError && <p role="alert" className="text-sm text-red-600">{noteError}</p>}
-              <div className="flex gap-3 pt-1">
                 <label className="text-sm">Время заметки<input aria-label="Время заметки" type="time" value={noteTime} onChange={e=>setNoteTime(e.target.value)} className="block w-full border rounded-xl p-3" /></label>
+                <div className="flex gap-3 pt-1">
                 <button disabled={noteSaving} onClick={() => setShowNoteForm(false)} className="flex-1 py-2.5 border border-slate-200 text-slate-600 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
                   Отмена
                 </button>

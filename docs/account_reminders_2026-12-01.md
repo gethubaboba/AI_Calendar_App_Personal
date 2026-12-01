@@ -45,6 +45,8 @@
 
 Android 2.0 (4), package `com.example.kursovoi_project.demo`, обновляет локальную demo 1.2 при совпадающем debug-ключе и сохраняет её данные. APK из CI подписан другим ключом; для телефона используйте локальный выпуск.
 
+Рабочий API обновлён до 0006, backend и proxy healthy. Публичный CORS для PATCH аккаунта проверен. Исходники Android/API выпуска: `e071191`. Локальный APK: `output/releases/SmartCalendar-2.0-demo.apk`, SHA-256 `73da5eedb475195aad8cf74f894ed4566d7a53bc3f0a5b9fdd01fb840ee21e01`; рядом — `release-manifest-2.0.json`. Файл скопирован в «Загрузки» Poco для ручного обновления.
+
 ## Проверки
 
 | Проверка | Результат |
