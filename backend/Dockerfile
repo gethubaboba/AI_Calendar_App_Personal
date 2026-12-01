@@ -5,8 +5,8 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # Копируем зависимости и устанавливаем их
-COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt -c requirements.lock
 
 # Копируем исходный код
 COPY . .

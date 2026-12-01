@@ -65,5 +65,3 @@ class CalendarUiTest {
         assertFalse(m.busy)
     }
 }
-
-

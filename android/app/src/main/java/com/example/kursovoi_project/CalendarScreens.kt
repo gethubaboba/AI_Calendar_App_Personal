@@ -140,4 +140,3 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
         TextButton(m::back,enabled=!m.busy) {Text("Отмена")}
     }
 }
-

@@ -43,5 +43,3 @@ class Credentials(context: Context, storageName: String = "calendar") {
         prefs.edit().putString("session", encode(cipher.iv) + "." + encode(cipher.doFinal(tokens.toString().toByteArray()))).apply()
     }
 }
-
-

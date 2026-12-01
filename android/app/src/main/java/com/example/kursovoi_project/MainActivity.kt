@@ -198,4 +198,3 @@ class MainActivity : ComponentActivity() {
     TextButton({m.navigate(Page.RECOVERY)}, enabled=!m.busy) {Text("Забыли пароль?")}
     TextButton(m::settings, enabled=!m.busy) {Text("Изменить сервер")}
 }
-

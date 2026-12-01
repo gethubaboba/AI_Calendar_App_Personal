@@ -197,6 +197,3 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
     }
     suspend fun analyze() = JSONObject(request("ai/analyze")).getString("analysis")
 }
-
-
-

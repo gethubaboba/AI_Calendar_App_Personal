@@ -252,6 +252,3 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         }
     }
 }
-
-
-
