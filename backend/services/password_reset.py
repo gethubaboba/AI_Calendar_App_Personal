@@ -106,7 +106,8 @@ def deliver_reset(email, config, slot_id, owner):
             bounded_transaction(db)
             # Existing email spelling is retained for delivery. Ambiguous legacy
             # case variants are suppressed instead of selecting an arbitrary user.
-            users = (db.query(User).filter(func.lower(User.email) == email)
+            users = (db.query(User).filter(func.lower(User.email) == email,
+                        (User.email_verified.is_(True) | User.legacy_email_login.is_(True)))
                      .order_by(User.id).limit(2).with_for_update().all())
             if len(users) != 1 or not users[0].password_hash:
                 return

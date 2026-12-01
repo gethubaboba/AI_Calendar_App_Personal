@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from metrics import RequestMetricsMiddleware, render_metrics
-from routers import auth, events, notes, templates, analytics, notifications, ai, mcp_calendar
+from routers import auth, events, notes, templates, analytics, notifications, ai, mcp_calendar, account
 
 # ── Создание приложения ────────────────────────────────────────────────────────
 
@@ -44,7 +44,7 @@ async def private_password_validation(request, exc):
             "detail": "Проверьте адрес, ссылку и новый пароль. Пароль должен содержать от 12 символов "
                       "и занимать не более 72 байт UTF-8."
         })
-    if request.url.path.startswith("/api/auth/"):
+    if request.url.path.startswith(("/api/auth/", "/api/account")):
         return JSONResponse(status_code=422, content={"detail": [
             {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}
             for error in exc.errors()
@@ -55,7 +55,7 @@ async def private_password_validation(request, exc):
 @app.middleware("http")
 async def auth_no_store(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/api/auth/"):
+    if request.url.path.startswith(("/api/auth/", "/api/account")):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     return response
@@ -64,6 +64,7 @@ async def auth_no_store(request, call_next):
 # ── Подключение роутеров ────────────────────────────────────────────────────────
 
 app.include_router(auth.router)
+app.include_router(account.router)
 app.include_router(events.router)
 app.include_router(notes.router)
 app.include_router(templates.router)

@@ -13,13 +13,17 @@ private fun JSONObject.field(key: String) = if (isNull(key)) "" else getString(k
 private fun <T> JSONArray.rows(map: (JSONObject) -> T) = List(length()) { map(getJSONObject(it)) }
 
 class CalendarApi(private val vault: Credentials, private val transport: ApiTransport = UrlConnectionTransport()) {
-    private val sessionLock = Any()
+    private val sessionLock = Credentials.sessionLock
     private val refreshLock = Mutex()
     private var generation = 0L
-    private data class Snapshot(val generation: Long, val host: String, val tokens: JSONObject?)
-    private fun snapshot() = synchronized(sessionLock) { Snapshot(generation, host, tokens) }
+    private data class Snapshot(val generation: Long, val host: String, val tokens: JSONObject?, val revision: String)
+    private var observedRevision = vault.revision
+    private fun snapshot() = synchronized(sessionLock) {
+        if(observedRevision != vault.revision) { tokens=vault.read(); observedRevision=vault.revision; generation++ }
+        Snapshot(generation, host, tokens, vault.revision)
+    }
     private fun checkSession(s: Snapshot) {
-        if (generation != s.generation || host != s.host) throw CancellationException("Сессия изменена")
+        if (generation != s.generation || host != s.host || vault.revision != s.revision) throw CancellationException("Сессия изменена")
     }
     private fun <T> mutate(s: Snapshot, action: () -> T): T = synchronized(sessionLock) {
         checkSession(s)
@@ -50,22 +54,23 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
     }
     private fun clearSession() { generation++; tokens = null; recoveryProof = ""; vault.clear() }
     fun logout() = synchronized(sessionLock) { clearSession() }
-    private fun replaceTokens(pair: JSONObject) {
+    private fun replaceTokens(pair: JSONObject, newIdentity: Boolean = false) {
         recoveryProof = pair.optString("recovery_token").takeUnless { it == "null" }.orEmpty()
         val credentials = JSONObject().put("access_token", pair.getString("access_token")).put("refresh_token", pair.getString("refresh_token"))
-        vault.save(credentials)
+        vault.save(credentials, newIdentity)
+        observedRevision = vault.revision
         tokens = credentials
     }
     suspend fun authenticate(email: String, password: String, name: String?): LoginResult = onIo {
         val s = snapshot()
-        val body = JSONObject().put("email", email.trim()).put("password", password)
+        val body = JSONObject().put(if(name==null) "identifier" else "username", email.trim()).put("password", password)
         val action = if (name == null) "login" else { body.put("name", name.trim()); "register" }
         val response = JSONObject(send(s.host, "/api/auth/" + action, "POST", body.toString().toByteArray()))
         mutate(s) { if (response.optBoolean("mfa_required")) {
             clearSession()
             LoginResult.FactorRequired(response.getString("challenge_token"))
         } else {
-            generation++; replaceTokens(response)
+            generation++; replaceTokens(response, true)
             LoginResult.SignedIn
         } }
     }
@@ -73,7 +78,7 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
         val s = snapshot()
         val data = JSONObject().put("challenge_token", challenge).put("code", code.trim())
         val response = JSONObject(send(s.host, "/api/auth/mfa/verify", "POST", data.toString().toByteArray()))
-        mutate(s) { generation++; replaceTokens(response) }
+        mutate(s) { generation++; replaceTokens(response, true) }
     }
     suspend fun forgot(email: String): String = onIo {
         val body = JSONObject().put("email", email.trim())
@@ -94,7 +99,7 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
             if (failure.status != 401) return false
             // MFA mutations also use 401 for an incorrect password/code. Check the
             // access token separately before retrying any sensitive submission.
-            if (path in setOf("auth/mfa/setup", "auth/mfa/enable", "auth/mfa/disable")) {
+            if (path in setOf("auth/mfa/setup", "auth/mfa/enable", "auth/mfa/disable", "account", "account/password", "account/email/request")) {
                 val probe = transport.awaitExchange(s.host, "/api/auth/me", "GET", null, access, "application/json")
                 if (probe.status != 401) { probe.checked(); return false }
             }
@@ -148,14 +153,14 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
         val s = snapshot()
         val data = JSONObject().put("code", code.trim()).toString().toByteArray()
         val response = JSONObject(authorized("auth/mfa/enable", "POST", data, "application/json", s))
-        mutate(s) { generation++; replaceTokens(response) }
+        mutate(s) { generation++; replaceTokens(response, true) }
         response.getJSONArray("recovery_codes").let { list -> List(list.length()) { list.getString(it) } }
     }
     suspend fun disableFactor(password: String, code: String) = onIo {
         val s = snapshot()
         val data = JSONObject().put("password", password).put("code", code.trim().ifBlank { recoveryProof }).toString().toByteArray()
         val response = JSONObject(authorized("auth/mfa/disable", "POST", data, "application/json", s))
-        mutate(s) { generation++; replaceTokens(response) }
+        mutate(s) { generation++; replaceTokens(response, true) }
     }
     suspend fun agentChat(message: String, propose: Boolean): JSONObject {
         require(message.trim().length in 1..2000) { "Введите вопрос до 2000 символов" }
@@ -168,15 +173,32 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
     suspend fun confirmProposal(id: String): Int =
         JSONObject(request("agent/confirm", "POST", JSONObject().put("proposal_id", id))).getInt("applied")
     suspend fun profileName() = JSONObject(request("auth/me")).getString("name")
+    suspend fun profile() = JSONObject(request("auth/me"))
+    suspend fun updateProfile(data: JSONObject) = JSONObject(request("account", "PATCH", data))
+    suspend fun reminders() = JSONArray(request("account/reminders"))
+    suspend fun requestEmail(email: String, password: String, code: String) = JSONObject(request("account/email/request", "POST", JSONObject().put("email",email.trim()).put("password",password).put("code",code))).getString("message")
+    private suspend fun accountTokens(path: String, data: JSONObject) = onIo {
+        val s=snapshot()
+        val response=JSONObject(authorized(path,"POST",data.toString().toByteArray(),"application/json",s))
+        mutate(s) { generation++; replaceTokens(response,true) }
+    }
+    suspend fun confirmEmail(code: String) = accountTokens("account/email/confirm",JSONObject().put("code",code.trim()))
+    suspend fun changePassword(password: String, next: String, confirmation: String, code: String) {
+        validatePassword(next,confirmation)
+        accountTokens("account/password",JSONObject().put("password",password).put("new_password",next).put("code",code))
+    }
+    suspend fun avatar(bytes: ByteArray?) = onIo {
+        JSONObject(authorized("account/avatar",if(bytes==null)"DELETE" else "PUT",bytes,"application/octet-stream"))
+    }
     suspend fun records(note: Boolean): List<Entry> = JSONArray(request(if (note) "notes" else "events")).rows {
         Entry(note,it.getInt("id"),it.field("title"),it.field(if(note) "text" else "description"),it.field("date"),
-            it.field("type"),it.field("start_time").take(5),it.field("end_time").take(5),it.field("link"))
+            it.field("type"),it.field(if(note) "time" else "start_time").take(5),it.field("end_time").take(5),it.field("link"))
     }
     suspend fun save(entry: Entry) {
         entry.validate()
         val body = JSONObject().put("title",entry.title.trim().ifBlank { "Без названия" })
         fun optional(key: String, value: String) { body.put(key, if(value.isBlank()) JSONObject.NULL else value.trim()) }
-        if (entry.note) { body.put("text",entry.text.trim()); optional("note_date",entry.date) }
+        if (entry.note) { body.put("text",entry.text.trim()); optional("note_date",entry.date); optional("time",entry.start) }
         else {
             body.put("date",entry.date).put("type",entry.type)
             optional("description",entry.text); optional("start_time",entry.start); optional("end_time",entry.end); optional("link",entry.link)

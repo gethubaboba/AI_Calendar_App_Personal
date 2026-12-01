@@ -41,8 +41,8 @@ class CalendarUiTest {
         tap("Проверить и подключиться"); waitFor("Войти")
         tap("Нет аккаунта? Зарегистрироваться")
         ui.onNodeWithText("Имя").performTextInput("QA")
-        val email="qa-"+UUID.randomUUID()+"@example.org"
-        ui.onNodeWithText("Электронная почта").performTextInput(email)
+        val email="qa-"+UUID.randomUUID()
+        ui.onNodeWithText("Логин").performTextInput(email)
         ui.onNodeWithText("Пароль").performTextInput("calendar-qa-password")
         tap("Зарегистрироваться"); waitFor("События дня")
         ui.waitUntil(30000){!m.busy}

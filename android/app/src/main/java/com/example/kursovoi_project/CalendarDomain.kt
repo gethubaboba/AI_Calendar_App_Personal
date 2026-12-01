@@ -37,6 +37,7 @@ data class Entry(val note: Boolean, val id: Int = 0, val title: String = "", val
     fun validate() {
         require(if (note) text.isNotBlank() else title.isNotBlank()) { if (note) "Введите текст заметки" else "Введите название" }
         require(note && date.isBlank() || runCatching { LocalDate.parse(date) }.isSuccess) { "Укажите дату в формате ГГГГ-ММ-ДД" }
+        if(note && start.isNotBlank()) require(date.isNotBlank() && runCatching {LocalTime.parse(start)}.isSuccess) {"Для времени заметки укажите дату"}
         if (!note) {
             require(start.isEmpty() && end.isEmpty() || runCatching { LocalTime.parse(start) < LocalTime.parse(end) }.getOrDefault(false)) {
                 "Укажите начало и конец. Конец должен быть позже начала."

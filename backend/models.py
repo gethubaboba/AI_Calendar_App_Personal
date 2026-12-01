@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy import JSON
+import secrets
 from db import Base
 
 
@@ -24,10 +25,17 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
-    email = Column(String(255), unique=True, nullable=False, index=True)
+    username = Column(String(64), unique=True, nullable=False, default=lambda: "u_" + secrets.token_hex(8))
+    email = Column(String(255), unique=True, nullable=True, index=True)
+    email_verified = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    legacy_email_login = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     name = Column(String(255), nullable=False)
     password_hash = Column(String(255), nullable=True)   # None для OAuth-пользователей
-    avatar_url = Column(String(512), nullable=True)
+    avatar_url = Column(Text, nullable=True)
+    theme = Column(String(16), nullable=False, default="system", server_default="system")
+    timezone = Column(String(64), nullable=False, default="Europe/Moscow", server_default="Europe/Moscow")
+    reminders_enabled = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    reminder_minutes = Column(Integer, nullable=False, default=0, server_default=text("0"))
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
     auth_version = Column(Integer, nullable=False, default=0, server_default=text("0"))
@@ -56,6 +64,17 @@ class MFAChallenge(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     auth_version = Column(Integer, nullable=False)
     expires_at = Column(DateTime, nullable=False, index=True)
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+
+
+class EmailVerification(Base):
+    __tablename__ = "email_verifications"
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    email = Column(String(255), nullable=False)
+    auth_version = Column(Integer, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    requested_at = Column(DateTime, nullable=False)
     attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
 
 
@@ -116,6 +135,7 @@ class Note(Base):
     title = Column(String(512), nullable=False, default="Без названия")
     text = Column(Text, nullable=False)
     date = Column(Date, nullable=True)   # привязка к конкретной дате (необязательно)
+    time = Column(Time, nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
     # Связи

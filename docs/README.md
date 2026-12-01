@@ -6,6 +6,8 @@
 
 [Стабилизация web и Android к показу 4 декабря — результаты 01.12.2026](stabilization_2026-12-01.md)
 
+[Версия 2.0: аккаунт, время заметок, темы, Android-напоминания и дизайн Figma](account_reminders_2026-12-01.md)
+
 [Метрики и локальный мониторинг](backend_metrics.md)
 
 [Публикация сайта через GitHub Pages и Tailscale Funnel](pages_tailscale.md)

@@ -30,26 +30,27 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import java.net.URI
-
-val Emerald = Color(0xff10b981)
-val Ink = Color(0xff0f172a)
-val Muted = Color(0xff64748b)
-val Mint = Color(0xffd1fae5)
-private val palette = lightColorScheme(primary = Color(0xff047857), onPrimary = Color.White,
-    background = Color(0xfff8fafc), surface = Color.White, onSurface = Ink, onBackground = Ink,
-    outline = Color(0xffcbd5e1), secondaryContainer = Mint)
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val model = ViewModelProvider(this)[PlannerModel::class.java]
-        setContent { MaterialTheme(colorScheme = palette) { PlannerApp(model) } }
+        ReminderScheduler.start(applicationContext)
+        setContent { CalendarTheme(model.themeMode) { PlannerApp(model) } }
     }
+    override fun onResume(){super.onResume();ReminderScheduler.restore(applicationContext);ReminderScheduler.refresh(applicationContext)}
 }
 
 @Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = palette.surface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
 @Composable fun Hint(text: String) { Text(text, color = Muted, fontSize = 14.sp) }
 @Composable fun Action(text: String, enabled: Boolean = true, click: () -> Unit) {
     Button(onClick = click, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = Emerald)) { Text(text, color = Color.White) }
+        shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Emerald)) { Text(text, color = palette.onPrimary) }
 }
 @Composable fun Field(label: String, value: String, update: (String) -> Unit, secret: Boolean = false, multiline: Boolean = false) {
     OutlinedTextField(value,update,label = {Text(label)}, singleLine = !multiline, minLines = if(multiline) 3 else 1,
@@ -69,9 +70,9 @@ class MainActivity : ComponentActivity() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         labels.forEachIndexed { index,label ->
             Surface(onClick = {select(index)}, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(8.dp), color = if(index == current) Mint else Color(0xfff1f5f9)) {
+                shape = RoundedCornerShape(14.dp), color = if(index == current) Mint else palette.surfaceVariant) {
                 Box(Modifier.heightIn(min = 44.dp).padding(2.dp),contentAlignment = Alignment.Center) {
-                    Text(label,fontSize = 13.sp,color = if(index == current) Color(0xff047857) else Muted)
+                    Text(label,fontSize = 13.sp,color = if(index == current) Emerald else Muted)
                 }
             }
         }
@@ -79,18 +80,21 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable fun PlannerApp(m: PlannerModel) {
-    val primary = m.page in listOf(Page.CALENDAR,Page.NOTES,Page.STATS,Page.INBOX,Page.SECURITY,Page.AGENT)
-    BackHandler(enabled = m.busy || m.page == Page.EDIT || m.page in listOf(Page.NOTES,Page.STATS,Page.INBOX,Page.SECURITY,Page.AGENT,Page.MFA,Page.RECOVERY) ||
+    val primary = m.page in listOf(Page.CALENDAR,Page.NOTES,Page.STATS,Page.INBOX,Page.ACCOUNT,Page.SECURITY,Page.AGENT)
+    BackHandler(enabled = m.busy || m.page == Page.EDIT || m.page in listOf(Page.NOTES,Page.STATS,Page.INBOX,Page.ACCOUNT,Page.SECURITY,Page.AGENT,Page.MFA,Page.RECOVERY) ||
         m.page == Page.SERVER && m.host.isNotEmpty()) { m.back() }
     Scaffold(containerColor = palette.background, modifier = Modifier.imePadding(),
         topBar = { if(primary) Header(m) },
         bottomBar = {
-            if(primary) Row(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding(),
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                listOf(Page.CALENDAR,Page.NOTES,Page.STATS).forEach { p ->
-                    TextButton(onClick = {m.navigate(p)}) {
-                        Text(p.label, color = if(m.page == p) palette.primary else Muted)
-                    }
+            if(primary) NavigationBar(containerColor=palette.surface) {
+                listOf(Page.CALENDAR,Page.NOTES,Page.STATS,Page.ACCOUNT).forEach { p ->
+                    NavigationBarItem(selected=m.page==p,onClick={m.navigate(p)},label={Text(p.label,fontSize=11.sp)},
+                        icon={when(p){
+                            Page.CALENDAR->Icon(Icons.Default.DateRange,contentDescription=null)
+                            Page.NOTES->Icon(Icons.Default.Edit,contentDescription=null)
+                            Page.ACCOUNT->Icon(Icons.Default.Person,contentDescription=null)
+                            else->{val color=if(m.page==p)Emerald else Muted;Canvas(Modifier.size(24.dp)){listOf(0.5f,0.8f,1f).forEachIndexed{i,h->drawRoundRect(color,Offset(size.width*(0.1f+i*0.3f),size.height*(1-h)),Size(size.width*0.2f,size.height*h),androidx.compose.ui.geometry.CornerRadius(2f))}}}
+                        }})
                 }
             }
         }
@@ -119,6 +123,7 @@ class MainActivity : ComponentActivity() {
                     Page.MFA -> MfaScreen(m)
                     Page.RECOVERY -> RecoveryScreen(m)
                     Page.SECURITY -> SecurityScreen(m)
+                    Page.ACCOUNT -> AccountScreen(m)
                     Page.AGENT -> AgentScreen(m)
                 }
             }
@@ -128,10 +133,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun Header(m: PlannerModel) {
     var menu by remember {mutableStateOf(false)}
-    Row(Modifier.fillMaxWidth().background(Color.White).statusBarsPadding().padding(horizontal = 16.dp),
+    Row(Modifier.fillMaxWidth().background(palette.surface).statusBarsPadding().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).background(Emerald,RoundedCornerShape(10.dp)),contentAlignment = Alignment.Center) {
-            Text("УК",color = Color.White,fontWeight = FontWeight.Bold)
+            Text("УК",color = palette.onPrimary,fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.weight(1f))
         Box {
@@ -141,14 +146,14 @@ class MainActivity : ComponentActivity() {
                 val unread = m.notices.count { !it.read }
                 DropdownMenuItem(text = {Text("Уведомления ($unread)")},onClick = {menu=false; m.navigate(Page.INBOX)})
                 DropdownMenuItem(text = {Text("Ассистент")},onClick = {menu=false; m.navigate(Page.AGENT)})
-                DropdownMenuItem(text = {Text("Безопасность")},onClick = {menu=false; m.navigate(Page.SECURITY)})
+                DropdownMenuItem(text = {Text("Аккаунт")},onClick = {menu=false; m.navigate(Page.ACCOUNT)})
                 DropdownMenuItem(text = {Text("Сервер")},onClick = {menu=false; m.settings()})
                 DropdownMenuItem(text = {Text("Выйти")},onClick = {menu=false; m.logout()})
             }
         }
         if(m.page == Page.CALENDAR) FilledIconButton(onClick = {m.edit(Entry(false,date=m.day.toString()))},
             enabled = !m.busy, shape = RoundedCornerShape(10.dp),colors=IconButtonDefaults.filledIconButtonColors(containerColor=Emerald)) {
-            Text("+",color=Color.White,fontSize=22.sp,modifier=Modifier.semantics { contentDescription = "Создать событие" })
+            Text("+",color=palette.onPrimary,fontSize=22.sp,modifier=Modifier.semantics { contentDescription = "Создать событие" })
         }
     }
 }
@@ -189,7 +194,8 @@ class MainActivity : ComponentActivity() {
         Heading(if(register) "Регистрация" else "Добро пожаловать")
         Hint("Войдите, чтобы управлять событиями и заметками")
         if(register) Field("Имя",name,{name=it})
-        Field("Электронная почта",email,{email=it})
+        Field(if(register)"Логин" else "Логин или почта",email,{email=it})
+        if(register) Hint("От 3 до 64 латинских букв, цифры, точка, дефис или _. Почту можно привязать позже.")
         Field("Пароль",password,{password=it},secret=true)
         if(register) Hint("От 12 символов, до 72 байт UTF-8. Используйте непростой пароль.")
         Action(if(register) "Зарегистрироваться" else "Войти",!m.busy) {m.authenticate(email,password,if(register) name else null)}

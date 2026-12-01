@@ -31,6 +31,7 @@ class CalendarTest(unittest.TestCase):
         credentials = dict(email=f"{uuid4().hex}@example.com", password="test-password")
         token = self.call("POST", "auth/register", 201, json=dict(name="QA", **credentials))
         self.client.headers["Authorization"] = "Bearer " + token["access_token"]
+        credentials["username"] = self.call("GET", "auth/me", 200)["username"]
         return credentials
 
     def test_calendar(self):

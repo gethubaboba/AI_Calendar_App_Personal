@@ -43,6 +43,7 @@ class MFATest(unittest.TestCase):
         self.old_tokens = response.json()
         self.use_tokens(self.old_tokens)
         self.uid = self.client.get("/api/auth/me").json()["id"]
+        self.credentials["username"] = self.client.get("/api/auth/me").json()["username"]
         self.addCleanup(self.remove_user)
 
     def remove_user(self):

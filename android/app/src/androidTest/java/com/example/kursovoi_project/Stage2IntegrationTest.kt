@@ -35,7 +35,7 @@ class Stage2IntegrationTest {
 
     @Test fun realMfaAndImportContracts()=runBlocking {
         val api=api();api.connect(server())
-        val email="stage2-"+UUID.randomUUID()+"@example.org"
+        val email="stage2-"+UUID.randomUUID()
         val password="Stage2-TestPassword!"
         api.authenticate(email,password,"Stage2")
         try {api.setupFactor("IncorrectPassword123!");fail()} catch(e:HttpFailure) {assertEquals(401,e.status)}

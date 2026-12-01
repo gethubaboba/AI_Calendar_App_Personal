@@ -45,6 +45,7 @@ export default function DashboardPage() {
   const [showNoteForm, setShowNoteForm] = useState(false);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteText, setNoteText] = useState('');
+  const [noteTime, setNoteTime] = useState('');
   const [noteError, setNoteError] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
 
@@ -89,6 +90,7 @@ export default function DashboardPage() {
       title: n.title,
       description: n.text,
       date: n.date!,
+      startTime: n.time,
       type: 'note' as const,
     }));
 
@@ -150,7 +152,7 @@ export default function DashboardPage() {
   const openNoteForm = () => {
     setNoteError('');
     setNoteTitle('');
-    setNoteText('');
+    setNoteText(''); setNoteTime('');
     setShowNoteForm(true);
   };
 
@@ -162,7 +164,7 @@ export default function DashboardPage() {
       const created = await apiCreateNote({
         title: noteTitle.trim() || 'Без названия',
         text: noteText.trim(),
-        date: selectedDate,
+        date: selectedDate, time: noteTime || undefined,
       });
       setNotes(prev => [created, ...prev]);
       setShowNoteForm(false);
@@ -331,7 +333,7 @@ export default function DashboardPage() {
                       <div key={note.id} className="border-l-2 border-l-amber-400 bg-amber-50 px-3 py-2.5 rounded-r-xl">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm text-slate-800 break-words sm:truncate">{note.title}</p>
+                            <p className="font-medium text-sm text-slate-800 break-words sm:truncate">{note.title}{note.time && <span className="ml-2 text-sm">{note.time}</span>}</p>
                             <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{note.text}</p>
                           </div>
                           <Link
@@ -396,6 +398,7 @@ export default function DashboardPage() {
               />
               {noteError && <p role="alert" className="text-sm text-red-600">{noteError}</p>}
               <div className="flex gap-3 pt-1">
+                <label className="text-sm">Время заметки<input aria-label="Время заметки" type="time" value={noteTime} onChange={e=>setNoteTime(e.target.value)} className="block w-full border rounded-xl p-3" /></label>
                 <button disabled={noteSaving} onClick={() => setShowNoteForm(false)} className="flex-1 py-2.5 border border-slate-200 text-slate-600 text-sm font-medium rounded-xl hover:bg-slate-50 transition-colors">
                   Отмена
                 </button>

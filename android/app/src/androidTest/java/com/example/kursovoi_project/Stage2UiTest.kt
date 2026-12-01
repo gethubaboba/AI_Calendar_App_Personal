@@ -61,7 +61,7 @@ class Stage2UiTest {
                 else -> ApiResponse(200,"[]")
             }
         })
-        ui.onNodeWithText("Электронная почта").performTextInput("qa@example.org")
+        ui.onNodeWithText("Логин или почта").performTextInput("qa@example.org")
         ui.onNodeWithText("Пароль").performTextInput("password")
         tap("Войти");ready(m)
         ui.onNodeWithText("Код").performTextInput("wrong")

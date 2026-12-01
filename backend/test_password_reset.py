@@ -65,6 +65,10 @@ class PasswordResetTest(unittest.TestCase):
         self.tokens = response.json()
         self.client.headers["Authorization"] = "Bearer " + self.tokens["access_token"]
         self.uid = self.client.get("/api/auth/me").json()["id"]
+        with SessionLocal() as db:
+            db.query(User).filter_by(id=self.uid).update({"email_verified": True})
+            db.commit()
+        self.credentials["username"] = self.client.get("/api/auth/me").json()["username"]
         self.addCleanup(self.remove_user)
 
     def remove_user(self):

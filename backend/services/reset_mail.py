@@ -26,6 +26,7 @@ class MailConfig:
     sender: str
     tls_mode: str
     reset_url: str
+    purpose: str = "reset"
 
 
 def configuration():
@@ -70,13 +71,18 @@ def send_smtp(config, recipient, token):
     message = EmailMessage()
     message["From"] = config.sender
     message["To"] = recipient
-    message["Subject"] = "Smart Calendar — восстановление пароля"
-    message.set_content(
+    message["Subject"] = "Smart Calendar — подтверждение почты" if config.purpose == "verify" else "Smart Calendar — восстановление пароля"
+    if config.purpose == "verify":
+        message.set_content("Код подтверждения почты Smart Calendar: " + token +
+            "\n\nВведите его в разделе Аккаунт в течение 20 минут. Никому не сообщайте код. "
+            "Если вы не запрашивали привязку почты, проигнорируйте письмо.")
+    else:
+        message.set_content(
         "Для изменения пароля Smart Calendar откройте ссылку в течение 15 минут:\n\n"
         + config.reset_url + "#token=" + token
         + "\n\nЕсли вы не запрашивали изменение пароля, проигнорируйте это письмо. "
         "Ваш текущий пароль продолжает действовать.\n"
-    )
+        )
     context = ssl.create_default_context()
     if config.tls_mode == "ssl":
         smtp = smtplib.SMTP_SSL(config.host, config.port, timeout=SOCKET_TIMEOUT,

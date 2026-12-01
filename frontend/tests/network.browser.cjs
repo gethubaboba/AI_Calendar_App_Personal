@@ -100,7 +100,7 @@ async function run() {
       await page.goto(origin + base + '/security/');
       await page.getByText('Пока отключена.', { exact: true }).waitFor();
       await page.getByRole('button', { name: 'Настроить аутентификатор' }).waitFor();
-      assert.match(page.url(), /\/security\/$/);
+      assert.match(page.url(), /\/account\/$/);
     }, { '/api/auth/me': route => route.abort() });
 
     let analyticsOffline = true;

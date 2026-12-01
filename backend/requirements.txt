@@ -16,3 +16,4 @@ openpyxl==3.1.5
 defusedxml==0.7.1
 pyotp==2.12.1
 cryptography==50.0.2
+Pillow==13.0.0

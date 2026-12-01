@@ -1,6 +1,6 @@
 # Умный Календарь
 
-Веб-клиент на Next.js, REST API на FastAPI и PostgreSQL. После входа по email и паролю доступны календарь, заметки и аналитика. В календаре выберите дату и нажмите «День», чтобы открыть список её записей.
+Веб-клиент на Next.js, Android на Kotlin/Compose, REST API на FastAPI и PostgreSQL. Регистрация по уникальному логину и паролю; подтверждённую почту можно привязать в аккаунте и использовать для входа. Доступны календарь, заметки со временем и аналитика.
 
 ## Демонстрация web и Android — 1 декабря 2026
 
@@ -8,7 +8,9 @@
 
 При настроенном `backend/.env` и работающем Docker Desktop выполните `./start-demo.ps1`. Скрипт запускает БД, API без autoreload и ограниченный прокси, ждёт готовности и проверяет API. Затем проверьте `tailscale funnel status`; если публикация ещё не включена, выполните `tailscale funnel --bg 8010`. Компьютер и Docker должны оставаться включёнными. `./start-demo.ps1 -StatusOnly` проверяет состояние; `-Stop` останавливает API и прокси, сохраняя БД.
 
-Исходники Android теперь находятся в [android](android). Сборка для установки рядом с прежним приложением: `cd android; ./gradlew.bat :app:assembleDemo`. APK: `android/app/build/outputs/apk/demo/app-demo.apk`, имя «Умный календарь · Демо», package `com.example.kursovoi_project.demo`, версия 1.2 (3). Это подписанная debug-ключом демонстрационная сборка. Секреты и подпись production в репозиторий не входят.
+Исходники Android находятся в [android](android). Сборка для установки рядом с прежним приложением: `cd android; ./gradlew.bat :app:assembleDemo`. APK: `android/app/build/outputs/apk/demo/app-demo.apk`, имя «Умный календарь · Демо», package `com.example.kursovoi_project.demo`, версия 2.0 (4). Это подписанная debug-ключом демонстрационная сборка. Секреты и подпись production в репозиторий не входят.
+
+[Аккаунт, темы, Android-напоминания и дизайн Figma — версия 2.0](docs/account_reminders_2026-12-01.md). Обновление требует миграции 0006 и резервной копии БД. Настройки и безопасность объединены в разделе «Аккаунт».
 
 [Результаты стабилизации и оставшаяся приёмка](docs/stabilization_2026-12-01.md) · [Android](docs/android_native.md). Для сборки web требуется Node.js >=20.9; для Android — JDK 25 и Android SDK 37. Compose должен поддерживать `!override`/`!reset` (версия 2.24.4+).
 

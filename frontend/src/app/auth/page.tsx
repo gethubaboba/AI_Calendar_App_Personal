@@ -21,13 +21,12 @@ export default function AuthPage() {
     setError('');
 
     if (!challenge && (!email || !password)) { setError('Заполните все поля'); return; }
-    if (!challenge && mode === 'register' && !name) { setError('Введите имя'); return; }
 
     setLoading(true);
     try {
       const result = challenge ? await apiMfaVerify(challenge, code.trim()) : mode === 'login'
         ? await apiLogin(email, password)
-        : await apiRegister(email, name, password);
+        : await apiRegister(email, name.trim() || email.trim(), password);
 
       if ('mfa_required' in result) {
         tokens.clear();
@@ -37,7 +36,7 @@ export default function AuthPage() {
       }
       tokens.set(result.access_token, result.refresh_token);
       factorRecovery.token = result.recovery_token ?? '';
-      router.push(result.recovery_token ? '/security' : '/dashboard');
+      router.push(result.recovery_token ? '/account' : '/dashboard');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Ошибка входа');
     } finally {
@@ -85,7 +84,7 @@ export default function AuthPage() {
             </> : <>
             {mode === 'register' && (
               <div>
-                <label htmlFor="auth-name" className="block text-sm font-medium text-slate-700 mb-1">Имя</label>
+                <label htmlFor="auth-name" className="block text-sm font-medium text-slate-700 mb-1">Имя (необязательно)</label>
                 <input
                   id="auth-name"
                   autoComplete="name"
@@ -98,16 +97,17 @@ export default function AuthPage() {
               </div>
             )}
             <div>
-              <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+              <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700 mb-1">{mode === 'register' ? 'Логин' : 'Логин или подтверждённая почта'}</label>
               <input
                 id="auth-email"
                 autoComplete="username"
-                type="email"
+                type="text"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={mode === 'register' ? 'nikolay' : 'Логин или email'}
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent"
               />
+              {mode === 'register' && <p className="text-xs text-slate-500 mt-1">От 3 до 64 латинских букв, цифры, точка, дефис или _. Почту можно привязать позже.</p>}
             </div>
             <div>
               <label htmlFor="auth-password" className="block text-sm font-medium text-slate-700 mb-1">Пароль</label>

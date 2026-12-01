@@ -11,6 +11,26 @@ body {
   color: #0f172a;
 }
 
+html[data-theme='dark'] { color-scheme: dark; }
+html[data-theme='dark'] body { background: #101916; color: #eaf3ed; }
+html[data-theme='dark'] .bg-white { background-color: #1a2822; }
+html[data-theme='dark'] .bg-slate-50, html[data-theme='dark'] .bg-slate-100 { background-color: #14221b; }
+html[data-theme='dark'] .bg-slate-200 { background-color: #304337; }
+html[data-theme='dark'] [class*='text-slate-8'], html[data-theme='dark'] [class*='text-slate-7'] { color: #eaf3ed; }
+html[data-theme='dark'] [class*='text-slate-6'], html[data-theme='dark'] [class*='text-slate-5'], html[data-theme='dark'] [class*='text-slate-4'] { color: #a4b9ac; }
+html[data-theme='dark'] [class*='border-slate-'] { border-color: #344b3c; }
+html[data-theme='dark'] [class*='bg-emerald-50'], html[data-theme='dark'] .bg-emerald-100 { background-color: #223c30; }
+html[data-theme='dark'] [class*='text-emerald-7'], html[data-theme='dark'] [class*='text-emerald-8'], html[data-theme='dark'] [class*='text-emerald-6'] { color: #75dcac; }
+html[data-theme='dark'] .bg-amber-50, html[data-theme='dark'] .bg-amber-100 { background-color: #3a3020; }
+html[data-theme='dark'] .bg-blue-50, html[data-theme='dark'] .bg-blue-100 { background-color: #203040; }
+html[data-theme='dark'] .bg-red-50 { background-color: #44252c; }
+html[data-theme='dark'] [class*='text-red-7'], html[data-theme='dark'] [class*='text-red-5'] { color: #ffb4bc; }
+html[data-theme='dark'] [class*='text-amber-7'], html[data-theme='dark'] [class*='text-amber-8'] { color: #f3cf86; }
+html[data-theme='dark'] [class*='text-blue-7'], html[data-theme='dark'] [class*='text-blue-8'] { color: #afccf6; }
+html[data-theme='dark'] input, html[data-theme='dark'] textarea, html[data-theme='dark'] select { background-color: #14221b; color: #eaf3ed; }
+html[data-theme='dark'] .recharts-text { fill: #a4b9ac; }
+html[data-theme='dark'] .recharts-default-tooltip { background-color: #1a2822 !important; color: #eaf3ed !important; }
+
 .mobile-navigation {
   padding-bottom: env(safe-area-inset-bottom);
 }

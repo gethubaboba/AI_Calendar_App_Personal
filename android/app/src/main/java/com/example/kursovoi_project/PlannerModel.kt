@@ -15,12 +15,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.net.Uri
 
-enum class Page(val label: String) { SERVER("Сервер"), AUTH("Вход"), CALENDAR("Календарь"), NOTES("Заметки"), STATS("Аналитика"), INBOX("Уведомления"), EDIT("Запись"), MFA("Подтверждение входа"), RECOVERY("Восстановление"), SECURITY("Безопасность"), AGENT("Ассистент") }
+enum class Page(val label: String) { SERVER("Сервер"), AUTH("Вход"), CALENDAR("Календарь"), NOTES("Заметки"), STATS("Аналитика"), INBOX("Уведомления"), EDIT("Запись"), MFA("Подтверждение входа"), RECOVERY("Восстановление"), ACCOUNT("Аккаунт"), SECURITY("Безопасность"), AGENT("Ассистент") }
 
 class PlannerModel(app: Application, private val api: CalendarApi) : AndroidViewModel(app) {
     constructor(app: Application) : this(app, CalendarApi(Credentials(app)))
     val host get() = api.host
     val canRecoverFactor get() = api.recoveryProof.isNotEmpty()
+    private val preferences=app.getSharedPreferences("preferences",0)
+    var themeMode by mutableStateOf(preferences.getString("theme","system").orEmpty())
+        private set
+    var account by mutableStateOf<JSONObject?>(null)
+        private set
+    var accountMessage by mutableStateOf("")
+        private set
     var page by mutableStateOf(if (host.isEmpty()) Page.SERVER else if(api.signedIn) Page.CALENDAR else Page.AUTH)
         private set
     var day by mutableStateOf(LocalDate.now())
@@ -91,6 +98,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         operation?.start()
     }
     private fun reset() {
+        account=null; accountMessage=""; ReminderScheduler.clear(getApplication())
         challenge = ""; authMessage = ""; clearSecurity(); clearProposal(); agentReply = "";
         userName = ""; records = emptyList(); notices = emptyList(); summary = null; analysis = ""; draft = Entry(false)
         day = LocalDate.now(); period = Period.MONTH
@@ -106,25 +114,25 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         if (api.signedIn) load()
     }
     fun authenticate(email: String, password: String, name: String?) = run {
-        require(email.isNotBlank() && password.isNotEmpty() && (name == null || name.isNotBlank())) { "Заполните все поля" }
-        when (val result = api.authenticate(email, password, name)) {
+        require(email.isNotBlank() && password.isNotEmpty()) { "Введите логин и пароль" }
+        when (val result = api.authenticate(email, password, name?.ifBlank { email.trim() })) {
             LoginResult.SignedIn -> { challenge = ""; page = Page.CALENDAR; load() }
             is LoginResult.FactorRequired -> { challenge = result.challenge; page = Page.MFA }
         }
     }
     fun navigate(next: Page) {
         cancelRequest()
-        if (page == Page.SECURITY) clearSecurity()
+        if (page in listOf(Page.SECURITY,Page.ACCOUNT)) clearSecurity()
         if (page == Page.AGENT) { clearProposal(); agentReply = "" }
         if (page == Page.MFA) challenge = ""
         authMessage = ""
-        page = next
+        page = if(next==Page.SECURITY) Page.ACCOUNT else next
         run { load() }
     }
     fun verify(code: String) = run {
         require(code.isNotBlank()) { "Введите код приложения или резервный код" }
         api.verifyFactor(challenge, code)
-        challenge = ""; page = if (api.recoveryProof.isNotEmpty()) Page.SECURITY else Page.CALENDAR; load()
+        challenge = ""; page = if (api.recoveryProof.isNotEmpty()) Page.ACCOUNT else Page.CALENDAR; load()
     }
     fun forgot(email: String) = run { authMessage = api.forgot(email) }
     fun recover(link: String, password: String, confirmation: String) = run {
@@ -140,11 +148,13 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         recoveryCodes = api.enableFactor(code)
         factorSecret = ""
         security = JSONObject().put("enabled", true).put("recovery_codes_remaining", recoveryCodes.size)
+        syncReminders()
     }
     fun disableFactor(password: String, code: String) = run {
         api.disableFactor(password, code)
         clearSecurity()
         security = JSONObject().put("enabled", false).put("recovery_codes_remaining", 0)
+        syncReminders()
     }
     fun clearProposal() { proposal = null; importErrors = emptyList(); confirmationUncertain = false }
     private fun showProposal(response: JSONObject) {
@@ -201,13 +211,44 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         }
     }
     fun refresh() = run { load() }
+    private fun showAccount(data: JSONObject) {
+        account=data;userName=data.optString("name",userName)
+        themeMode=data.optString("theme","system");preferences.edit().putString("theme",themeMode).apply()
+    }
+    private suspend fun syncReminders() {
+        try {
+            val revision=Credentials(getApplication()).revision
+            val rows=api.reminders()
+            ReminderScheduler.replace(getApplication(),rows,revision)
+        } catch(e: CancellationException) { throw e }
+        catch(e: SessionExpired) { throw e }
+        catch(e: Exception) { accountMessage="Не удалось обновить напоминания. Повторим при восстановлении связи." }
+    }
+    fun updateAccount(data: JSONObject)=run {showAccount(api.updateProfile(data));accountMessage="Настройки сохранены";syncReminders()}
+    fun bindEmail(email:String,password:String,code:String)=run {accountMessage=api.requestEmail(email,password,code)}
+    fun confirmEmail(code:String)=run {api.confirmEmail(code);showAccount(api.profile());accountMessage="Почта подтверждена. Теперь её можно использовать для входа.";syncReminders()}
+    fun changePassword(password:String,next:String,confirmation:String,code:String)=run {api.changePassword(password,next,confirmation,code);accountMessage="Пароль изменён, другие сеансы завершены";syncReminders()}
+    fun avatar(uri:Uri?)=run {
+        val bytes=if(uri==null)null else withContext(Dispatchers.IO){
+            val resolver=getApplication<Application>().contentResolver
+            val options=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true}
+            resolver.openInputStream(uri)?.use {android.graphics.BitmapFactory.decodeStream(it,null,options)}
+            require(options.outWidth>0 && options.outHeight>0){"Не удалось прочитать изображение"}
+            var sample=1;while(options.outWidth/sample>512 || options.outHeight/sample>512)sample*=2
+            val bitmap=resolver.openInputStream(uri)?.use {android.graphics.BitmapFactory.decodeStream(it,null,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})}
+                ?:throw IllegalArgumentException("Не удалось открыть фото")
+            java.io.ByteArrayOutputStream().use {out->bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out);bitmap.recycle();out.toByteArray()}
+        }
+        showAccount(api.avatar(bytes));accountMessage="Аватар сохранён"
+    }
     private suspend fun load() {
         when (page) {
             Page.CALENDAR -> {
-                if (userName.isBlank()) userName = api.profileName()
+                if (userName.isBlank()) showAccount(api.profile())
                 val events = api.records(false)
                 records = events + api.records(true)
                 notices = api.notices()
+                syncReminders()
             }
             Page.NOTES -> records = api.records(true)
             Page.STATS -> {
@@ -216,6 +257,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
                 summary = api.analytics(start, if (statsMonth) start.plusMonths(1).minusDays(1) else start.plusDays(6))
             }
             Page.SECURITY -> security = api.securityStatus()
+            Page.ACCOUNT -> {showAccount(api.profile());security=api.securityStatus()}
             Page.INBOX -> notices = api.notices()
             else -> Unit
         }
@@ -233,11 +275,13 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         api.save(saved)
         if (origin == Page.CALENDAR && saved.date.isNotBlank()) day = LocalDate.parse(saved.date)
         page = origin; load()
+        if(origin!=Page.CALENDAR) syncReminders()
     }
     fun delete(entry: Entry) = run {
         api.delete(entry)
         records = records.filterNot { it.note == entry.note && it.id == entry.id }
         load()
+        if(page!=Page.CALENDAR) syncReminders()
     }
     fun back() {
         if (busy) { cancelRequest(); return }
@@ -247,7 +291,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
             Page.SERVER -> page = if (serverOrigin == Page.SERVER) Page.AUTH else serverOrigin
             Page.MFA -> { challenge = ""; page = Page.AUTH }
             Page.RECOVERY -> { authMessage = ""; page = Page.AUTH }
-            Page.NOTES,Page.STATS,Page.INBOX,Page.SECURITY,Page.AGENT -> navigate(Page.CALENDAR)
+            Page.NOTES,Page.STATS,Page.INBOX,Page.SECURITY,Page.ACCOUNT,Page.AGENT -> navigate(Page.CALENDAR)
             else -> Unit
         }
     }

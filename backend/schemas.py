@@ -6,7 +6,7 @@ schemas.py — Pydantic-схемы для валидации запросов и
 # с именами типов в Pydantic v2 при разрешении аннотаций.
 import datetime as _dt
 from typing import Optional, List, Literal, Annotated
-from pydantic import BaseModel, EmailStr, Field, StringConstraints, AfterValidator, BeforeValidator, model_validator
+from pydantic import BaseModel, EmailStr, Field, StringConstraints, AfterValidator, BeforeValidator, model_validator, AliasChoices
 from password_policy import validate_password
 
 def reject_nul(value):
@@ -20,6 +20,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Link = Annotated[str, StringConstraints(strip_whitespace=True, max_length=512), BeforeValidator(reject_nul)]
 Text = Annotated[str, StringConstraints(max_length=100000), BeforeValidator(reject_nul)]
 NewPassword = Annotated[str, AfterValidator(validate_password)]
+Username = Annotated[str, StringConstraints(min_length=3, max_length=64, pattern=r"^[a-z0-9_][a-z0-9_.-]*$"), BeforeValidator(lambda v: v.strip().lower() if isinstance(v, str) else v)]
 
 
 class PartialUpdate(BaseModel):
@@ -42,22 +43,37 @@ DateTime = _dt.datetime
 # ─────────────────────────────────────────────
 
 class UserCreate(BaseModel):
-    email: EmailStr
-    name: Name
+    username: Optional[Username] = None
+    email: Optional[EmailStr] = None
+    name: Optional[Name] = None
     password: NewPassword
+
+    @model_validator(mode="after")
+    def identity(self):
+        if not self.username and not self.email:
+            raise ValueError("Укажите логин")
+        if not self.name:
+            self.name = self.username or str(self.email).split("@")[0]
+        return self
 
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    identifier: str = Field(min_length=1, max_length=255, validation_alias=AliasChoices("identifier", "username", "email"))
     password: str
 
 
 class UserOut(BaseModel):
     id: int
-    email: EmailStr
+    username: str
+    email: Optional[EmailStr] = None
+    email_verified: bool
     name: str
     avatar_url: Optional[str] = None
     created_at: DateTime
+    theme: Literal["light", "dark", "system"]
+    timezone: str
+    reminders_enabled: bool
+    reminder_minutes: int
 
     model_config = {"from_attributes": True}
 
@@ -172,12 +188,14 @@ class NoteCreate(BaseModel):
     title: Title = "Без названия"
     text: Text
     note_date: Optional[str] = None   # строка "YYYY-MM-DD", конвертируется в роутере
+    time: Optional[Time] = None
 
 
 class NoteUpdate(PartialUpdate):
     title: Optional[Title] = None
     text: Optional[Text] = None
     note_date: Optional[str] = None   # строка "YYYY-MM-DD", конвертируется в роутере
+    time: Optional[Time] = None
 
 
 class NoteOut(BaseModel):
@@ -186,6 +204,7 @@ class NoteOut(BaseModel):
     title: str
     text: str
     date: Optional[Date] = None
+    time: Optional[Time] = None
     created_at: DateTime
 
     model_config = {"from_attributes": True}

@@ -54,6 +54,11 @@ def _str_to_date(s: Optional[str]) -> Optional[_dt.date]:
         raise HTTPException(422, "Укажите дату в формате YYYY-MM-DD")
 
 
+def _validate_time(day, at):
+    if at is not None and (day is None or at.tzinfo is not None):
+        raise HTTPException(422, "Для времени заметки укажите дату и местное время без часового пояса")
+
+
 @router.post("", response_model=schemas.NoteOut, status_code=status.HTTP_201_CREATED)
 def create_note(
     data: schemas.NoteCreate,
@@ -61,10 +66,13 @@ def create_note(
     db: Session = Depends(get_session),
 ):
     """Создаёт новую заметку."""
+    day = _str_to_date(data.note_date)
+    _validate_time(day, data.time)
     note = models.Note(
         title=data.title,
         text=data.text,
-        date=_str_to_date(data.note_date),
+        date=day,
+        time=data.time,
         user_id=current_user.id,
     )
     db.add(note)
@@ -82,12 +90,16 @@ def update_note(
 ):
     """Обновляет текст или дату заметки."""
     note = _get_note_or_404(note_id, current_user.id, db)
+    day = _str_to_date(data.note_date) if "note_date" in data.model_fields_set else note.date
+    at = data.time if "time" in data.model_fields_set else (note.time if day is not None else None)
+    _validate_time(day, at)
     if data.title is not None:
         note.title = data.title
     if data.text is not None:
         note.text = data.text
     if "note_date" in data.model_fields_set:
-        note.date = _str_to_date(data.note_date)
+        note.date = day
+    note.time = at
     db.commit()
     db.refresh(note)
     return note

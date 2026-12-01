@@ -134,7 +134,7 @@ def setup(db, user, password):
     user.mfa_pending_expires_at = utcnow() + timedelta(seconds=SETUP_SECONDS)
     db.commit()
     return {"secret": secret, "otpauth_uri": pyotp.TOTP(secret).provisioning_uri(
-        name=user.email, issuer_name="Smart Calendar")}
+        name=user.email or user.username, issuer_name="Smart Calendar")}
 
 
 def enable(db, user, code):

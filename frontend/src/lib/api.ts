@@ -251,6 +251,7 @@ function mapNote(n: Record<string, unknown>): Note {
     title:     (n.title as string) ?? 'Без названия',
     text:      n.text       as string,
     date:      n.date       as string | undefined,
+    time:      typeof n.time === 'string' ? n.time.slice(0, 5) : undefined,
     createdAt: n.created_at as string,
   };
 }
@@ -287,29 +288,56 @@ export function apiMfaVerify(challenge_token: string, code: string): Promise<Aut
   return request('/api/auth/mfa/verify', { method: 'POST', body: JSON.stringify({ challenge_token, code }) }, false);
 }
 
-export async function apiRegister(email: string, name: string, password: string): Promise<AuthResult> {
+export async function apiRegister(username: string, name: string, password: string): Promise<AuthResult> {
   return request<AuthResult>('/api/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email, name, password }),
+    body: JSON.stringify({ username, name: name || username, password }),
   }, false);
 }
 
-export async function apiLogin(email: string, password: string): Promise<LoginResult> {
+export async function apiLogin(identifier: string, password: string): Promise<LoginResult> {
   return request<LoginResult>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ identifier, password }),
   }, false);
 }
 
 export interface UserProfile {
   id: number;
-  email: string;
+  username: string;
+  email: string | null;
+  email_verified: boolean;
   name: string;
   avatar_url?: string;
+  theme: 'light' | 'dark' | 'system';
+  timezone: string;
+  reminders_enabled: boolean;
+  reminder_minutes: number;
 }
 
 export async function apiGetMe(): Promise<UserProfile> {
-  return request<UserProfile>('/api/auth/me');
+  const user = await request<UserProfile>('/api/auth/me');
+  if(user.theme) {
+    const { applyTheme } = await import('./theme');
+    applyTheme(user.theme);
+  }
+  return user;
+}
+
+export function apiUpdateAccount(data: Partial<UserProfile> & { password?: string; code?: string }): Promise<UserProfile> {
+  return request('/api/account', { method: 'PATCH', body: JSON.stringify(data) });
+}
+export function apiChangePassword(password: string, new_password: string, code: string): Promise<AuthResult> {
+  return request('/api/account/password', { method: 'POST', body: JSON.stringify({ password, new_password, code }) });
+}
+export function apiRequestEmail(email: string, password: string, code: string): Promise<{ message: string }> {
+  return request('/api/account/email/request', { method: 'POST', body: JSON.stringify({ email, password, code }) });
+}
+export function apiConfirmEmail(code: string): Promise<AuthResult> {
+  return request('/api/account/email/confirm', { method: 'POST', body: JSON.stringify({ code }) });
+}
+export function apiAvatar(file?: File): Promise<UserProfile> {
+  return request('/api/account/avatar', file ? { method: 'PUT', body: file, headers: { 'Content-Type': 'application/octet-stream' } } : { method: 'DELETE' });
 }
 
 // ── EVENTS ────────────────────────────────────────────────────────────────────
@@ -368,8 +396,8 @@ export async function apiFetchNotes(date?: string): Promise<Note[]> {
   return raw.map(mapNote);
 }
 
-export async function apiCreateNote(data: { title: string; text: string; date?: string }): Promise<Note> {
-  const body = { title: data.title, text: data.text, note_date: data.date ?? null };
+export async function apiCreateNote(data: { title: string; text: string; date?: string; time?: string }): Promise<Note> {
+  const body = { title: data.title, text: data.text, note_date: data.date ?? null, time: data.time || null };
   const raw = await request<Record<string, unknown>>('/api/notes', {
     method: 'POST',
     body: JSON.stringify(body),
@@ -377,11 +405,12 @@ export async function apiCreateNote(data: { title: string; text: string; date?: 
   return mapNote(raw);
 }
 
-export async function apiUpdateNote(id: number, data: { title?: string; text?: string; date?: string | null }): Promise<Note> {
+export async function apiUpdateNote(id: number, data: { title?: string; text?: string; date?: string | null; time?: string | null }): Promise<Note> {
   const body: Record<string, unknown> = {};
   if (data.title !== undefined) body.title     = data.title;
   if (data.text  !== undefined) body.text      = data.text;
   if (data.date  !== undefined) body.note_date = data.date ?? null;
+  if (data.time !== undefined) body.time = data.time || null;
   const raw = await request<Record<string, unknown>>(`/api/notes/${id}`, {
     method: 'PUT',
     body: JSON.stringify(body),

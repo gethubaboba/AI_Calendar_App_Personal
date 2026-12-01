@@ -19,6 +19,7 @@ export default function NotesPage() {
   const [formTitle, setFormTitle] = useState('');
   const [formText, setFormText] = useState('');
   const [formDate, setFormDate] = useState('');
+  const [formTime, setFormTime] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function NotesPage() {
     setEditingNote(null);
     setFormTitle('');
     setFormText('');
-    setFormDate('');
+    setFormDate(''); setFormTime('');
     setShowForm(true);
   };
 
@@ -53,12 +54,13 @@ export default function NotesPage() {
     setEditingNote(note);
     setFormTitle(note.title);
     setFormText(note.text);
-    setFormDate(note.date ?? '');
+    setFormDate(note.date ?? ''); setFormTime(note.time ?? '');
     setShowForm(true);
   };
 
   const handleSave = async () => {
     if (saving || !formText.trim()) return;
+    if(formTime && !formDate){setSaveError('Для времени укажите дату');return;}
     setSaving(true);
     setSaveError('');
     try {
@@ -66,14 +68,14 @@ export default function NotesPage() {
         const updated = await apiUpdateNote(editingNote.id, {
           title: formTitle || 'Без названия',
           text: formText,
-          date: formDate || null,
+          date: formDate || null, time: formTime || null,
         });
         setNotes(prev => prev.map(n => n.id === editingNote.id ? updated : n));
       } else {
         const created = await apiCreateNote({
           title: formTitle || 'Без названия',
           text: formText,
-          date: formDate || undefined,
+          date: formDate || undefined, time: formTime || undefined,
         });
         setNotes(prev => [created, ...prev]);
       }
@@ -139,7 +141,7 @@ export default function NotesPage() {
             {notes.map(note => (
               <div key={note.id} className="bg-white rounded-2xl shadow-sm p-4 flex flex-col gap-2 group hover:shadow-md transition-shadow">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold text-slate-800 text-sm min-w-0 break-words sm:line-clamp-1">{note.title}</h3>
+                  <h3 className="font-semibold text-slate-800 text-sm min-w-0 break-words sm:line-clamp-1">{note.title}{note.time && <span className="ml-2 text-sm text-emerald-700">{note.time}</span>}</h3>
                   <div className="flex gap-1 shrink-0">
                     <button aria-label="Редактировать заметку" onClick={() => openEdit(note)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors">
                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -196,6 +198,7 @@ export default function NotesPage() {
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
               </div>
               {saveError && <p role="alert" className="text-sm text-red-600">{saveError}</p>}
+              <label className="text-sm">Время заметки<input aria-label="Время заметки" type="time" value={formTime} onChange={e=>setFormTime(e.target.value)} className="block w-full border rounded-xl p-3" /></label>
               <div className="flex gap-3">
                 <button disabled={saving} onClick={() => setShowForm(false)} className="flex-1 py-2.5 border border-slate-200 text-slate-600 text-sm font-medium rounded-xl hover:bg-slate-50">Отмена</button>
                 <button disabled={saving || !formText.trim()} onClick={handleSave} className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-xl transition-colors">

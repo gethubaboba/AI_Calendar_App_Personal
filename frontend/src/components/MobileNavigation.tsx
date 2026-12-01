@@ -13,7 +13,7 @@ export default function MobileNavigation() {
 
   const navItems = [
     {
-      name: 'Дашборд',
+      name: 'Календарь',
       href: '/dashboard',
       icon: (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -39,6 +39,7 @@ export default function MobileNavigation() {
         </svg>
       ),
     },
+    { name: 'Аккаунт', href: '/account', icon: <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" strokeWidth="2"/><path d="M4 21v-2a8 8 0 0116 0v2" strokeWidth="2"/></svg> },
   ];
 
   return (

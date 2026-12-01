@@ -28,6 +28,8 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
 
 @Composable fun CalendarScreen(m: PlannerModel) {
     val day = m.day
+    Text("Ваш день",fontSize=30.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=Ink)
+    Hint(day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM",locale)).replaceFirstChar {it.titlecase(locale)})
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ m.day = day.move(m.period, -1) }) {
@@ -55,7 +57,7 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
                     repeat(7) { col ->
                         val date=first.plusDays((week*7+col).toLong())
                         val marked=date.toString() in occupied
-                        val fill=when {date==day -> Mint; marked -> Color(0xffecfdf5); else -> Color.White}
+                        val fill=when {date==day -> Mint; marked -> palette.surfaceVariant; else -> palette.surface}
                         Surface(onClick={m.day=date},modifier=Modifier.weight(1f).semantics {contentDescription=date.toString()},
                             color=fill,shape=RoundedCornerShape(8.dp)) {
                             Box(Modifier.height(42.dp),contentAlignment=Alignment.Center) {
@@ -76,6 +78,8 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
     }
 }
 @Composable fun NotesScreen(m: PlannerModel) {
+    Text("Заметки",fontSize=30.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=Ink)
+    Hint("Идеи и дела в одном месте")
     Panel {
         Heading("Заметки")
         Action("Новая заметка",!m.busy) {m.edit(Entry(true))}
@@ -88,10 +92,10 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
     var confirm by remember {mutableStateOf(false)}
     var linkError by remember {mutableStateOf(false)}
     val uri=LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().background(if(e.note || e.type=="note") Color(0xfffffbeb) else if(e.type=="task") Color(0xffeff6ff) else Color(0xffecfdf5),RoundedCornerShape(12.dp)).padding(12.dp)) {
-        Hint(if(e.note) listOf("Заметка",e.date).filter(String::isNotBlank).joinToString(" · ")
+    Column(Modifier.fillMaxWidth().background(palette.surfaceVariant,RoundedCornerShape(18.dp)).padding(16.dp)) {
+        Hint(if(e.note) listOf("Заметка",e.date,e.start).filter(String::isNotBlank).joinToString(" · ")
             else listOf(types[e.type].orEmpty(), listOf(e.start,e.end).filter(String::isNotBlank).joinToString(" – ")).filter(String::isNotBlank).joinToString(" · "))
-        Text(e.title,color=Ink)
+        Text(e.title,color=Ink,fontSize=18.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium)
         if(e.text.isNotBlank()) Text(e.text,color=Muted)
         if(e.link.isNotBlank()) TextButton({
             linkError=runCatching { require(java.net.URI(e.link).scheme in listOf("https","http")); uri.openUri(e.link) }.isFailure
@@ -119,7 +123,14 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
             DatePickerDialog(context,{_,y,mo,d->m.draft=m.draft.copy(date=LocalDate.of(y,mo+1,d).toString())},
                 date.year,date.monthValue-1,date.dayOfMonth).show()
         }) {Text("Дата · "+e.date.ifBlank {"Выбрать"})}
-        if(e.note && e.date.isNotEmpty()) TextButton({m.draft=e.copy(date="")}) {Text("Без даты")}
+        if(e.note && e.date.isNotEmpty()) TextButton({m.draft=e.copy(date="",start="")}) {Text("Без даты")}
+        if(e.note) {
+            TextButton({
+                val t=runCatching{LocalTime.parse(e.start)}.getOrDefault(LocalTime.of(13,0))
+                TimePickerDialog(context,{_,h,min->m.draft=m.draft.copy(start=LocalTime.of(h,min).format(DateTimeFormatter.ofPattern("HH:mm")))},t.hour,t.minute,true).show()
+            }){Text("Время заметки · "+e.start.ifBlank{"Выбрать"})}
+            if(e.start.isNotEmpty())TextButton({m.draft=e.copy(start="")}){Text("Без времени")}
+        }
         if(!e.note) {
             Row {
                 listOf(true,false).forEach {start->

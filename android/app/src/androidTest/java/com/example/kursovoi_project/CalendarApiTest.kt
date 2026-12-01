@@ -14,7 +14,7 @@ class CalendarApiTest {
         assumeTrue("Requires a disposable backend", server.isNotEmpty())
         val id = UUID.randomUUID().toString()
         val vault = Credentials(InstrumentationRegistry.getInstrumentation().targetContext, "qa-" + id)
-        val email = "qa-" + id + "@example.org"
+        val email = "qa-" + id
         val api = CalendarApi(vault)
         api.connect(server)
         api.authenticate(email, "calendar-qa-password", "QA")

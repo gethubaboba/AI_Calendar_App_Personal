@@ -9,6 +9,8 @@ GET  /api/auth/me        — информация о текущем пользо
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 import secrets
 from datetime import timedelta
 
@@ -30,19 +32,26 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.post("/register", response_model=schemas.Token, status_code=status.HTTP_201_CREATED)
 def register(data: schemas.UserCreate, db: Session = Depends(get_session)):
     """Регистрация нового пользователя по email и паролю."""
-    existing = db.query(models.User).filter(models.User.email == data.email).first()
+    username = data.username or "u_" + secrets.token_hex(8)
+    existing = db.query(models.User).filter(or_(models.User.username == username,
+        func.lower(models.User.email) == str(data.email).lower() if data.email else False)).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Пользователь с таким email уже существует",
+            detail="Логин или почта уже заняты",
         )
     user = models.User(
-        email=data.email,
+        username=username,
+        email=str(data.email).lower() if data.email else None,
         name=data.name,
         password_hash=hash_password(data.password),
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Логин или почта уже заняты") from None
     db.refresh(user)
     return issue_tokens(user)
 
@@ -50,9 +59,15 @@ def register(data: schemas.UserCreate, db: Session = Depends(get_session)):
 @router.post("/login", response_model=schemas.Token | schemas.MFARequired)
 def login(data: schemas.UserLogin, db: Session = Depends(get_session)):
     """Вход пользователя. Возвращает access + refresh токены."""
-    user = db.query(models.User).filter(models.User.email == data.email).with_for_update().first()
+    identifier = data.identifier.strip().lower()
+    if "@" in identifier:
+        matches = db.query(models.User).filter(func.lower(models.User.email) == identifier,
+            or_(models.User.email_verified.is_(True), models.User.legacy_email_login.is_(True))).with_for_update().limit(2).all()
+        user = matches[0] if len(matches) == 1 else None
+    else:
+        user = db.query(models.User).filter(models.User.username == identifier).with_for_update().first()
     if not user or not user.password_hash:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Неверный email или пароль")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Неверный логин, почта или пароль")
     mfa.require_password(db, user, data.password)
     if user.mfa_enabled:
         return mfa.new_challenge(db, user)
