@@ -68,9 +68,10 @@ def create_note(
     """Создаёт новую заметку."""
     day = _str_to_date(data.note_date)
     _validate_time(day, data.time)
+    title, text = _content(data.title, data.text)
     note = models.Note(
-        title=data.title,
-        text=data.text,
+        title=title,
+        text=text,
         date=day,
         time=data.time,
         user_id=current_user.id,
@@ -93,10 +94,7 @@ def update_note(
     day = _str_to_date(data.note_date) if "note_date" in data.model_fields_set else note.date
     at = data.time if "time" in data.model_fields_set else (note.time if day is not None else None)
     _validate_time(day, at)
-    if data.title is not None:
-        note.title = data.title
-    if data.text is not None:
-        note.text = data.text
+    note.title, note.text = _content(data.title if data.title is not None else note.title, data.text if data.text is not None else note.text)
     if "note_date" in data.model_fields_set:
         note.date = day
     note.time = at
@@ -115,3 +113,14 @@ def delete_note(
     note = _get_note_or_404(note_id, current_user.id, db)
     db.delete(note)
     db.commit()
+
+
+def _content(title, text):
+    title, text = title.strip(), text.strip()
+    if title == "Без названия":
+        title = ""
+    if not title and not text:
+        raise HTTPException(422, "Введите название или описание заметки")
+    if not title:
+        title, text = text[:512], text if len(text) > 512 else ""
+    return title, text

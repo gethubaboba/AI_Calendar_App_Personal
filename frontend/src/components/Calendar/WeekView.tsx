@@ -1,4 +1,5 @@
 'use client';
+import { eventCategory, categoryStyle } from '@/lib/categories';
 
 import { calendarDate } from '@/lib/calendarDate';
 
@@ -13,17 +14,7 @@ interface WeekViewProps {
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-const TYPE_STYLES: Record<string, string> = {
-  meeting: 'bg-emerald-100 border-emerald-400 text-emerald-800',
-  task:    'bg-blue-100 border-blue-400 text-blue-800',
-  note:    'bg-amber-100 border-amber-400 text-amber-800',
-};
 
-const TYPE_LABELS: Record<string, string> = {
-  meeting: 'Встреча',
-  task:    'Задача',
-  note:    'Заметка',
-};
 
 export default function WeekView({ currentDate, events, selectedDate, onSelectDate }: WeekViewProps) {
   // Найти понедельник текущей недели
@@ -87,13 +78,13 @@ export default function WeekView({ currentDate, events, selectedDate, onSelectDa
                 dayEvents.map(ev => (
                   <div
                     key={ev.id}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border-l-2 text-sm ${TYPE_STYLES[ev.type]}`}
+                    style={categoryStyle(ev)} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border-l-2 text-sm `}
                   >
                     {ev.startTime && (
                       <span className="text-xs font-medium opacity-60 shrink-0">{ev.startTime}</span>
                     )}
                     <span className="font-medium truncate">{ev.title}</span>
-                    <span className="ml-auto text-xs opacity-50 shrink-0">{TYPE_LABELS[ev.type]}</span>
+                    <span className="ml-auto text-xs opacity-70 max-w-[40%] truncate">{eventCategory(ev).name}</span>
                   </div>
                 ))
               )}

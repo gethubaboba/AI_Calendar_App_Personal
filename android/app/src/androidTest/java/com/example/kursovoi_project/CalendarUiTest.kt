@@ -54,7 +54,7 @@ class CalendarUiTest {
         tap("Сохранить событие"); ui.waitUntil(30000){m.page==Page.CALENDAR && !m.busy}; waitFor("Edited meeting")
         ui.onNodeWithText("Заметки").performClick(); waitFor("Новая заметка")
         ui.waitUntil(30000){!m.busy}
-        tap("Новая заметка"); ui.onNodeWithText("Текст заметки").performTextInput("Draft note")
+        tap("Новая заметка"); ui.onNodeWithText("Описание (необязательно)").performTextInput("Draft note")
         tap("Сохранить заметку"); ui.waitUntil(30000){m.page==Page.NOTES && !m.busy}; waitFor("Draft note")
         tap("Удалить"); ui.onNodeWithText("Удалить запись?").assertExists()
         ui.onAllNodesWithText("Удалить").onLast().performClick()

@@ -92,11 +92,11 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
     var confirm by remember {mutableStateOf(false)}
     var linkError by remember {mutableStateOf(false)}
     val uri=LocalUriHandler.current
-    Column(Modifier.fillMaxWidth().background(palette.surfaceVariant,RoundedCornerShape(18.dp)).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().background(if(e.note) palette.surfaceVariant else Color(android.graphics.Color.parseColor(e.category().color)).copy(alpha=0.15f),RoundedCornerShape(18.dp)).padding(16.dp)) {
         Hint(if(e.note) listOf("Заметка",e.date,e.start).filter(String::isNotBlank).joinToString(" · ")
-            else listOf(types[e.type].orEmpty(), listOf(e.start,e.end).filter(String::isNotBlank).joinToString(" – ")).filter(String::isNotBlank).joinToString(" · "))
-        Text(e.title,color=Ink,fontSize=18.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium)
-        if(e.text.isNotBlank()) Text(e.text,color=Muted)
+            else listOf(e.category().name, listOf(e.start,e.end).filter(String::isNotBlank).joinToString(" – ")).filter(String::isNotBlank).joinToString(" · "))
+        Text(if(e.title=="Без названия")e.text.take(512) else e.title,color=Ink,fontSize=18.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium)
+        if(e.text.isNotBlank() && e.title!="Без названия") Text(e.text,color=Muted)
         if(e.link.isNotBlank()) TextButton({
             linkError=runCatching { require(java.net.URI(e.link).scheme in listOf("https","http")); uri.openUri(e.link) }.isFailure
         }) {Text("Открыть ссылку")}
@@ -115,9 +115,9 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
     val context=LocalContext.current
     Panel {
         Heading(if(e.id!=0) "Редактировать запись" else if(e.note) "Новая заметка" else "Новое событие")
-        if(!e.note) Choices(types.values.toList(),types.keys.indexOf(e.type)) {m.draft=e.copy(type=types.keys.elementAt(it))}
+        if(!e.note) CategoryPicker(m)
         Field("Название",e.title,{m.draft=m.draft.copy(title=it)})
-        Field(if(e.note) "Текст заметки" else "Описание",e.text,{m.draft=m.draft.copy(text=it)},multiline=true)
+        Field("Описание (необязательно)",e.text,{m.draft=m.draft.copy(text=it)},multiline=true)
         OutlinedButton({
             val date=e.date.takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: m.day
             DatePickerDialog(context,{_,y,mo,d->m.draft=m.draft.copy(date=LocalDate.of(y,mo+1,d).toString())},
@@ -144,10 +144,49 @@ private val weekdays = listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс")
                     }) {Text((if(start)"Начало" else "Конец")+" · "+value.ifEmpty {"—"})}
                 }
             }
+            if(e.end.isNotEmpty()) TextButton({m.draft=e.copy(end="")}) {Text("Без окончания")}
             if(e.start.isNotEmpty() || e.end.isNotEmpty()) TextButton({m.draft=e.copy(start="",end="")}) {Text("Без времени")}
             Field("Ссылка",e.link,{m.draft=m.draft.copy(link=it)})
         }
-        Action(if(e.note) "Сохранить заметку" else "Сохранить событие",!m.busy,m::save)
+        Action(if(e.note) "Сохранить заметку" else "Сохранить событие",!m.busy && (e.note || m.categoriesReady),m::save)
         TextButton(m::back,enabled=!m.busy) {Text("Отмена")}
+    }
+}
+
+
+@Composable private fun CategoryPicker(m: PlannerModel) {
+    var expanded by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf(categoryColors.first()) }
+    val selected=m.draft.category()
+    LaunchedEffect(selected.name) { creating=false; query="" }
+    Box {
+        OutlinedTextField(value=if(expanded)query else selected.name,onValueChange={query=it;expanded=true},
+            label={Text("Категория")},placeholder={Text(selected.name)},singleLine=true,
+            enabled=!m.busy && m.categoriesReady,modifier=Modifier.fillMaxWidth(),
+            trailingIcon={IconButton({expanded=!expanded;query=""}) {Text("⌄")}})
+        DropdownMenu(expanded,{expanded=false;query=""},properties=androidx.compose.ui.window.PopupProperties(focusable=false)) {
+            m.categories.filter {it.name.contains(query,ignoreCase=true)}.forEach { category ->
+                DropdownMenuItem(text={Row(verticalAlignment=Alignment.CenterVertically){
+                    Box(Modifier.size(16.dp).background(Color(android.graphics.Color.parseColor(category.color)),RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.width(8.dp));Text(category.name)
+                }},onClick={m.draft=m.draft.copy(categoryName=category.name,categoryColor=category.color,type=when(category.name){"Встреча"->"meeting";"Заметка"->"note";else->"task"});expanded=false})
+            }
+        }
+    }
+    TextButton({creating=!creating},enabled=!m.busy && m.categoriesReady) {Text(if(creating) "Отмена создания категории" else "+ Новая категория")}
+    if(creating) {
+        Field("Название категории",name,{name=it.take(80)})
+        Hint("Выберите один из 64 цветов")
+        categoryColors.chunked(8).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {row.forEach { swatch ->
+                Surface(onClick={color=swatch},modifier=Modifier.weight(1f).height(40.dp).padding(2.dp).semantics{contentDescription="Цвет $swatch"},color=Color(android.graphics.Color.parseColor(swatch)),shape=RoundedCornerShape(6.dp)) {
+                    Box(contentAlignment=Alignment.Center) {if(color==swatch)Text("✓",color=Color.White)}
+                }
+            }}
+        }
+        Action("Создать категорию",!m.busy && name.isNotBlank()) {m.createCategory(name,color)}
     }
 }

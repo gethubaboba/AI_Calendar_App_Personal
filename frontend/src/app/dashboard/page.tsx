@@ -1,4 +1,5 @@
 'use client';
+import { eventCategory, categoryStyle, SIMPLE_NOTE_COLOR } from '@/lib/categories';
 
 import { calendarDate } from '@/lib/calendarDate';
 
@@ -16,14 +17,6 @@ import {
 } from '@/lib/api';
 import type { Note } from '@/types';
 
-const TYPE_STYLES: Record<string, string> = {
-  meeting: 'border-l-emerald-500 bg-emerald-50',
-  task:    'border-l-blue-500 bg-blue-50',
-  note:    'border-l-amber-400 bg-amber-50',
-};
-const TYPE_LABELS: Record<string, string> = {
-  meeting: 'Встреча', task: 'Задача', note: 'Заметка',
-};
 const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 
 export default function DashboardPage() {
@@ -92,6 +85,8 @@ export default function DashboardPage() {
       date: n.date!,
       startTime: n.time,
       type: 'note' as const,
+      categoryName: 'Заметка',
+      categoryColor: SIMPLE_NOTE_COLOR,
     }));
 
   // Объединённый список для MonthView / WeekView
@@ -157,7 +152,7 @@ export default function DashboardPage() {
   };
 
   const handleSaveNote = async () => {
-    if (!noteText.trim()) return;
+    if ((!noteTitle.trim() && !noteText.trim())) return;
     setNoteError('');
     setNoteSaving(true);
     try {
@@ -240,11 +235,11 @@ export default function DashboardPage() {
             ) : null}
           </div>
 
-          {view !== 'day' && <div className="flex items-center gap-3 sm:gap-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100">
-            {[{color:'bg-emerald-500',label:'Встреча'},{color:'bg-blue-500',label:'Задача'},{color:'bg-amber-400',label:'Заметка'}].map(item => (
-              <div key={item.label} className="flex items-center gap-1.5">
-                <span className={`w-2.5 h-2.5 rounded-full ${item.color}`} />
-                <span className="text-xs text-slate-500">{item.label}</span>
+          {view !== 'day' && <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100">
+            {Array.from(new Map(calendarItems.map(e=>{const c=eventCategory(e);return [c.name,c];})).values()).map(item => (
+              <div key={item.name} className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{backgroundColor:item.color}} />
+                <span className="text-xs text-slate-500">{item.name}</span>
               </div>
             ))}
           </div>}
@@ -285,7 +280,7 @@ export default function DashboardPage() {
               ) : (
                 <>
                 {selectedEvents.map(ev => (
-                  <article key={ev.id} className={`border-l-2 px-3 py-2.5 rounded-r-xl ${TYPE_STYLES[ev.type]}`}>
+                  <article style={categoryStyle(ev)} key={ev.id} className={`border-l-2 px-3 py-2.5 rounded-r-xl `}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         {ev.startTime && (
@@ -293,7 +288,7 @@ export default function DashboardPage() {
                         )}
                         <p className="font-medium text-sm text-slate-800 break-words sm:truncate">{ev.title}</p>
                         {ev.description && <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{ev.description}</p>}
-                        <span className="inline-block mt-1 text-[10px] font-medium text-slate-400 uppercase tracking-wide">{TYPE_LABELS[ev.type]}</span>
+                        <span className="inline-block mt-1 text-[10px] font-medium text-slate-400 uppercase tracking-wide">{eventCategory(ev).name}</span>
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <button aria-label="Редактировать событие" onClick={() => { setEditingEvent(ev); setShowForm(true); }} className="p-1 rounded-lg hover:bg-white/70 text-slate-400 hover:text-slate-600 transition-colors">
@@ -330,7 +325,7 @@ export default function DashboardPage() {
                       </div>
                     )}
                     {selectedNotes.map(note => (
-                      <div key={note.id} className="border-l-2 border-l-amber-400 bg-amber-50 px-3 py-2.5 rounded-r-xl">
+                      <div key={note.id} style={{borderColor:SIMPLE_NOTE_COLOR,backgroundColor:SIMPLE_NOTE_COLOR + '22'}} className="border-l-2 px-3 py-2.5 rounded-r-xl">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm text-slate-800 break-words sm:truncate">{note.title}{note.time && <span className="ml-2 text-sm">{note.time}</span>}</p>
@@ -391,7 +386,7 @@ export default function DashboardPage() {
               <textarea
                 value={noteText}
                 onChange={e => setNoteText(e.target.value)}
-                placeholder="Текст заметки..."
+                placeholder="Описание (необязательно)"
                 rows={4}
                 autoFocus
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
@@ -404,7 +399,7 @@ export default function DashboardPage() {
                 </button>
                 <button
                   onClick={handleSaveNote}
-                  disabled={!noteText.trim() || noteSaving}
+                  disabled={(!noteTitle.trim() && !noteText.trim()) || noteSaving}
                   className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-500 disabled:opacity-50 text-white text-sm font-medium rounded-xl transition-colors"
                 >
                   {noteSaving ? 'Сохраняю...' : 'Сохранить'}

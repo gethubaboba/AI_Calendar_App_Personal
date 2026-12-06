@@ -12,7 +12,7 @@ models.py — SQLAlchemy ORM-модели для PostgreSQL.
 from datetime import datetime, date, time
 from sqlalchemy import (
     Column, Integer, String, Boolean, DateTime, Date, Time,
-    ForeignKey, Text, BigInteger, func, text
+    ForeignKey, Text, BigInteger, UniqueConstraint, func, text
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy import JSON
@@ -120,6 +120,9 @@ class Event(Base):
     template_id = Column(Integer, ForeignKey("event_templates.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 
+    category_name = Column(String(80), nullable=True)
+    category_color = Column(String(7), nullable=True)
+
     # Связи
     user = relationship("User", back_populates="events")
     template = relationship("EventTemplate")
@@ -181,3 +184,12 @@ class Notification(Base):
     # Связи
     user = relationship("User", back_populates="notifications")
     event = relationship("Event", back_populates="notifications")
+
+
+class Category(Base):
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_categories_user_name"),)
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = Column(String(80), nullable=False)
+    color = Column(String(7), nullable=False)

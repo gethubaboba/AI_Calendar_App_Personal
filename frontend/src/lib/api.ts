@@ -234,6 +234,8 @@ function mapEvent(e: Record<string, unknown>): CalendarEvent {
   return {
     id:          e.id          as number,
     userId:      e.user_id     as number,
+    categoryName: e.category_name as string | undefined,
+    categoryColor: e.category_color as string | undefined,
     title:       e.title       as string,
     description: e.description as string | undefined,
     date:        e.date        as string,
@@ -248,8 +250,8 @@ function mapNote(n: Record<string, unknown>): Note {
   return {
     id:        n.id         as number,
     userId:    n.user_id    as number,
-    title:     (n.title as string) ?? 'Без названия',
-    text:      n.text       as string,
+    title:     !n.title || n.title === 'Без названия' ? String(n.text || '').slice(0,512) : n.title as string,
+    text:      !n.title || n.title === 'Без названия' ? (String(n.text || '').length > 512 ? String(n.text) : '') : n.text as string,
     date:      n.date       as string | undefined,
     time:      typeof n.time === 'string' ? n.time.slice(0, 5) : undefined,
     createdAt: n.created_at as string,
@@ -358,6 +360,8 @@ export async function apiCreateEvent(data: Omit<CalendarEvent, 'id' | 'userId'>)
     date:        data.date,
     start_time:  data.startTime ?? null,
     end_time:    data.endTime   ?? null,
+    category_name: data.categoryName,
+    category_color: data.categoryColor,
     type:        data.type,
     link:        data.link ?? null,
   };
@@ -370,6 +374,8 @@ export async function apiCreateEvent(data: Omit<CalendarEvent, 'id' | 'userId'>)
 
 export async function apiUpdateEvent(id: number, data: Partial<Omit<CalendarEvent, 'id' | 'userId'>>): Promise<CalendarEvent> {
   const body: Record<string, unknown> = {};
+  if (data.categoryName !== undefined) body.category_name = data.categoryName;
+  if (data.categoryColor !== undefined) body.category_color = data.categoryColor;
   if (data.title       !== undefined) body.title       = data.title;
   if ('description' in data) body.description = data.description ?? null;
   if (data.date        !== undefined) body.date        = data.date;
@@ -461,4 +467,11 @@ export async function apiMarkNotificationRead(id: number): Promise<void> {
 
 export async function apiFetchAIAnalysis(): Promise<{ analysis: string }> {
   return request<{ analysis: string }>('/api/ai/analyze');
+}
+
+export function apiFetchCategories(): Promise<import('./categories').Category[]> {
+  return request('/api/categories');
+}
+export function apiCreateCategory(name: string, color: string): Promise<import('./categories').Category> {
+  return request('/api/categories', {method:'POST', body:JSON.stringify({name,color})});
 }

@@ -143,6 +143,19 @@ class AuthMessage(BaseModel):
 EventType = Literal["meeting", "task", "note"]
 
 
+class CategoryCreate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), BeforeValidator(reject_nul)]
+    color: str
+
+    @model_validator(mode="after")
+    def palette_color(self):
+        from category_palette import COLORS
+        self.color = self.color.lower()
+        if self.color not in COLORS:
+            raise ValueError("Выберите один из 64 цветов")
+        return self
+
+
 class EventCreate(BaseModel):
     title: Title
     description: Optional[Text] = None
@@ -151,10 +164,14 @@ class EventCreate(BaseModel):
     end_time: Optional[Time] = None
     type: EventType = "task"
     link: Optional[Link] = None
+    category_name: Optional[str] = Field(default=None, max_length=80)
+    category_color: Optional[str] = None
     template_id: Optional[int] = None
 
 
 class EventUpdate(PartialUpdate):
+    category_name: Optional[str] = Field(default=None, max_length=80)
+    category_color: Optional[str] = None
     title: Optional[Title] = None
     description: Optional[Text] = None
     date: Optional[Date] = None
@@ -174,6 +191,8 @@ class EventOut(BaseModel):
     end_time: Optional[Time] = None
     type: str
     link: Optional[str] = None
+    category_name: Optional[str] = Field(default=None, max_length=80)
+    category_color: Optional[str] = None
     template_id: Optional[int] = None
     created_at: DateTime
 
@@ -186,7 +205,7 @@ class EventOut(BaseModel):
 
 class NoteCreate(BaseModel):
     title: Title = "Без названия"
-    text: Text
+    text: Text = ""
     note_date: Optional[str] = None   # строка "YYYY-MM-DD", конвертируется в роутере
     time: Optional[Time] = None
 

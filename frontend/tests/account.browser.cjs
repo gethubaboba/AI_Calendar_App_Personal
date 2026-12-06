@@ -46,7 +46,7 @@ const server = http.createServer(async(req,res)=>{
  await page.goto(origin+base+'/notes/');
  await page.getByRole('button',{name:/Новая заметка|Создать первую заметку/}).first().click();
  await page.getByPlaceholder('Название заметки').fill('Web integration note');
- await page.getByPlaceholder('Содержание заметки...').fill('Saved from real mobile web UI');
+ await page.getByPlaceholder('Дополнительные детали...').fill('Saved from real mobile web UI');
  await page.locator('input[type=date]').fill('2026-12-05');
  await page.getByLabel('Время заметки').fill('13:00');
  await page.getByRole('dialog').getByRole('button',{name:/Сохранить|Создать/}).click();

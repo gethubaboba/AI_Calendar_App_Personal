@@ -26,7 +26,10 @@ class CalendarRulesTest {
         Entry(true,text="Заметка").validate()
         val event=Entry(false,title="Встреча",date="2024-02-29")
         event.copy(start="09:30",end="10:00").validate()
-        for (item in listOf(event.copy(date="2024-02-30"),event.copy(start="10:00"),event.copy(start="11:00",end="10:00"),Entry(true))) {
+        event.copy(start="09:30").validate()
+        Entry(true,title="Убраться").validate()
+        assertEquals(64,categoryColors.toSet().size)
+        for (item in listOf(event.copy(date="2024-02-30"),event.copy(end="10:00"),event.copy(start="11:00",end="10:00"),Entry(true))) {
             assertThrows(IllegalArgumentException::class.java) {item.validate()}
         }
     }

@@ -44,6 +44,15 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         private set
     var analysis by mutableStateOf("")
         private set
+    var categories by mutableStateOf(defaultCategories)
+        private set
+    var categoriesReady by mutableStateOf(false)
+        private set
+    fun createCategory(name: String, color: String) = run {
+        val created=api.createCategory(name,color)
+        categories=categories+created
+        draft=draft.copy(categoryName=created.name,categoryColor=created.color,type="task")
+    }
     var draft by mutableStateOf(Entry(false))
     var busy by mutableStateOf(false)
         private set
@@ -98,6 +107,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
         operation?.start()
     }
     private fun reset() {
+        categories=defaultCategories; categoriesReady=false
         account=null; accountMessage=""; ReminderScheduler.clear(getApplication())
         challenge = ""; authMessage = ""; clearSecurity(); clearProposal(); agentReply = "";
         userName = ""; records = emptyList(); notices = emptyList(); summary = null; analysis = ""; draft = Entry(false)
@@ -258,6 +268,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
             }
             Page.SECURITY -> security = api.securityStatus()
             Page.ACCOUNT -> {showAccount(api.profile());security=api.securityStatus()}
+            Page.EDIT -> if(!draft.note) {categories=api.categories();categoriesReady=true}
             Page.INBOX -> notices = api.notices()
             else -> Unit
         }
@@ -269,6 +280,7 @@ class PlannerModel(app: Application, private val api: CalendarApi) : AndroidView
     fun edit(entry: Entry) {
         if (busy) return
         origin = page; draft = entry; error = ""; page = Page.EDIT
+        if(!entry.note) run { categoriesReady=false; categories=api.categories(); categoriesReady=true }
     }
     fun save() = run {
         val saved = draft

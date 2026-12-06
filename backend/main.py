@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from metrics import RequestMetricsMiddleware, render_metrics
-from routers import auth, events, notes, templates, analytics, notifications, ai, mcp_calendar, account
+from routers import auth, events, notes, templates, analytics, notifications, ai, mcp_calendar, account, categories
 
 # ── Создание приложения ────────────────────────────────────────────────────────
 
@@ -66,6 +66,7 @@ async def auth_no_store(request, call_next):
 app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(events.router)
+app.include_router(categories.router)
 app.include_router(notes.router)
 app.include_router(templates.router)
 app.include_router(analytics.router)

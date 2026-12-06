@@ -59,21 +59,21 @@ export default function NotesPage() {
   };
 
   const handleSave = async () => {
-    if (saving || !formText.trim()) return;
+    if (saving || (!formTitle.trim() && !formText.trim())) return;
     if(formTime && !formDate){setSaveError('Для времени укажите дату');return;}
     setSaving(true);
     setSaveError('');
     try {
       if (editingNote) {
         const updated = await apiUpdateNote(editingNote.id, {
-          title: formTitle || 'Без названия',
+          title: formTitle.trim() || 'Без названия',
           text: formText,
           date: formDate || null, time: formTime || null,
         });
         setNotes(prev => prev.map(n => n.id === editingNote.id ? updated : n));
       } else {
         const created = await apiCreateNote({
-          title: formTitle || 'Без названия',
+          title: formTitle.trim() || 'Без названия',
           text: formText,
           date: formDate || undefined, time: formTime || undefined,
         });
@@ -188,8 +188,8 @@ export default function NotesPage() {
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Текст *</label>
-                <textarea value={formText} onChange={e => setFormText(e.target.value)} placeholder="Содержание заметки..." rows={5}
+                <label className="block text-sm font-medium text-slate-700 mb-1">Описание (необязательно)</label>
+                <textarea value={formText} onChange={e => setFormText(e.target.value)} placeholder="Дополнительные детали..." rows={5}
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"/>
               </div>
               <div>
@@ -201,7 +201,7 @@ export default function NotesPage() {
               <label className="text-sm">Время заметки<input aria-label="Время заметки" type="time" value={formTime} onChange={e=>setFormTime(e.target.value)} className="block w-full border rounded-xl p-3" /></label>
               <div className="flex gap-3">
                 <button disabled={saving} onClick={() => setShowForm(false)} className="flex-1 py-2.5 border border-slate-200 text-slate-600 text-sm font-medium rounded-xl hover:bg-slate-50">Отмена</button>
-                <button disabled={saving || !formText.trim()} onClick={handleSave} className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-xl transition-colors">
+                <button disabled={saving || (!formTitle.trim() && !formText.trim())} onClick={handleSave} className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium rounded-xl transition-colors">
                   {saving ? 'Сохраняю...' : editingNote ? 'Сохранить' : 'Создать'}
                 </button>
               </div>

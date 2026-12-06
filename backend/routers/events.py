@@ -17,19 +17,19 @@ from sqlalchemy.orm import Session
 from db import get_session
 import models
 import schemas
+from routers.categories import validate_category
 from auth import get_current_user
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 
 def _validate_interval(start: Optional[time], end: Optional[time]) -> None:
-    if (start is None) != (end is None):
-        raise HTTPException(422, "Укажите и начало, и конец интервала")
-    if start is not None:
-        if start.tzinfo is not None or end.tzinfo is not None:
-            raise HTTPException(422, "Укажите местное время без часового пояса")
-        if end <= start:
-            raise HTTPException(422, "Конец должен быть позже начала")
+    if end is not None and start is None:
+        raise HTTPException(422, "Для окончания укажите начало")
+    if any(value is not None and value.tzinfo is not None for value in (start, end)):
+        raise HTTPException(422, "Укажите местное время без часового пояса")
+    if end is not None and end <= start:
+        raise HTTPException(422, "Конец должен быть позже начала")
 
 
 def _sync_reminder(event: models.Event) -> None:
@@ -81,6 +81,7 @@ def create_event(
 ):
     """Создаёт новое событие для текущего пользователя."""
     _validate_interval(data.start_time, data.end_time)
+    validate_category(data.category_name, data.category_color, current_user.id, db)
     if data.template_id is not None:
         template = db.query(models.EventTemplate).filter_by(id=data.template_id, user_id=current_user.id).with_for_update().first()
         if template is None:
@@ -116,6 +117,7 @@ def update_event(
     if any(changes.get(field, True) is None for field in ("type", "date", "title")):
         raise HTTPException(422, "Название, дата и тип обязательны")
     _validate_interval(changes.get("start_time", event.start_time), changes.get("end_time", event.end_time))
+    validate_category(changes.get("category_name", event.category_name), changes.get("category_color", event.category_color), current_user.id, db)
     for field, value in changes.items():
         setattr(event, field, value)
     _sync_reminder(event)

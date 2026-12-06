@@ -1,4 +1,5 @@
 'use client';
+import { eventCategory } from '@/lib/categories';
 
 import { calendarDate } from '@/lib/calendarDate';
 
@@ -14,11 +15,6 @@ interface MonthViewProps {
 const WEEKDAYS    = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const WEEKDAYS_XS = ['П',  'В',  'С',  'Ч',  'П',  'С',  'В'];
 
-const EVENT_COLORS: Record<string, string> = {
-  meeting: 'bg-emerald-500',
-  task:    'bg-blue-500',
-  note:    'bg-amber-400',
-};
 
 export default function MonthView({ currentDate, events, selectedDate, onSelectDate }: MonthViewProps) {
   const year  = currentDate.getFullYear();
@@ -94,8 +90,8 @@ export default function MonthView({ currentDate, events, selectedDate, onSelectD
                 {dayEvents.slice(0, 2).map(ev => (
                   <div
                     key={ev.id}
-                    className={`h-1 sm:h-1.5 rounded-full ${EVENT_COLORS[ev.type]}`}
-                    title={ev.title}
+                    className={`h-1 sm:h-1.5 rounded-full `}
+                    style={{backgroundColor:eventCategory(ev).color}} title={ev.title}
                   />
                 ))}
                 {dayEvents.length > 2 && (

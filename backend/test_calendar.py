@@ -40,7 +40,7 @@ class CalendarTest(unittest.TestCase):
         credentials = self.register()
         own = self.call("POST", "templates", 201, json={"title": "Mine"})["id"]
         base = dict(title="Meeting", date="2026-11-10")
-        for change in [dict(type="other"), dict(start_time="09:00"), dict(end_time="10:00"),
+        for change in [dict(type="other"), dict(end_time="10:00"),
                        dict(start_time="10:00", end_time="10:00"), dict(start_time="11:00", end_time="10:00")]:
             self.call("POST", "events", 422, json=dict(base, **change))
         for template in [foreign, -1]:

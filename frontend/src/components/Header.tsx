@@ -60,8 +60,24 @@ export default function Header({
     <header className="relative bg-white border-b border-slate-100 md:sticky top-0 z-40">
       <div className="flex items-center justify-between px-4 sm:px-6 py-3">
 
+          {/* Hamburger — только мобиле/планшет */}
+          <button
+            aria-label="Меню" aria-expanded={mobileMenuOpen}
+            onClick={() => { setMobileMenuOpen(!mobileMenuOpen); setShowNotifications(false); }}
+            className="md:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
+          >
+            {mobileMenuOpen ? (
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+          </button>
         {/* Логотип */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3 shrink-0 mr-auto md:mr-0">
           <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm">
             <span className="text-white text-xs sm:text-sm font-bold">УК</span>
           </div>
@@ -181,22 +197,7 @@ export default function Header({
             </button>
           </div>
 
-          {/* Hamburger — только мобиле/планшет */}
-          <button
-            aria-label="Меню" aria-expanded={mobileMenuOpen}
-            onClick={() => { setMobileMenuOpen(!mobileMenuOpen); setShowNotifications(false); }}
-            className="md:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors"
-          >
-            {mobileMenuOpen ? (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
-          </button>
+
         </div>
       </div>
 

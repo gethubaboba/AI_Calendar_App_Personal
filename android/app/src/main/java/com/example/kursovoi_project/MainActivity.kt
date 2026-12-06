@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -135,10 +136,6 @@ class MainActivity : ComponentActivity() {
     var menu by remember {mutableStateOf(false)}
     Row(Modifier.fillMaxWidth().background(palette.surface).statusBarsPadding().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).background(Emerald,RoundedCornerShape(10.dp)),contentAlignment = Alignment.Center) {
-            Text("УК",color = palette.onPrimary,fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.weight(1f))
         Box {
             TextButton(onClick = {menu = true}) { Text("Меню") }
             DropdownMenu(menu,{menu = false}) {
@@ -149,6 +146,15 @@ class MainActivity : ComponentActivity() {
                 DropdownMenuItem(text = {Text("Аккаунт")},onClick = {menu=false; m.navigate(Page.ACCOUNT)})
                 DropdownMenuItem(text = {Text("Сервер")},onClick = {menu=false; m.settings()})
                 DropdownMenuItem(text = {Text("Выйти")},onClick = {menu=false; m.logout()})
+            }
+        }
+        Box(Modifier.size(36.dp).background(Emerald,RoundedCornerShape(10.dp)),contentAlignment = Alignment.Center) {
+            Text("УК",color = palette.onPrimary,fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick={m.navigate(Page.INBOX)}) {
+            BadgedBox(badge={val unread=m.notices.count{!it.read};if(unread>0) Badge {Text(unread.toString())}}) {
+                Icon(Icons.Default.Notifications,contentDescription="Уведомления")
             }
         }
         if(m.page == Page.CALENDAR) FilledIconButton(onClick = {m.edit(Entry(false,date=m.day.toString()))},

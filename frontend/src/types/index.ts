@@ -9,6 +9,8 @@ export interface CalendarEvent {
   startTime?: string; // "HH:MM"
   endTime?: string;   // "HH:MM"
   type: EventType;
+  categoryName?: string;
+  categoryColor?: string;
   link?: string;
 }
 

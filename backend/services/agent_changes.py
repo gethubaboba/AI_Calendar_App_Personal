@@ -9,6 +9,7 @@ from sqlalchemy import text
 from models import AgentProposal, Event, Note
 from routers.events import _validate_interval, _sync_reminder
 from schemas import EventCreate
+from routers.notes import _content
 
 
 class Change(BaseModel):
@@ -48,8 +49,11 @@ def normalized(kind, fields):
         fields = {"title": "Без названия", "date": None, **fields}
         if fields["date"] is not None:
             fields["date"] = date.fromisoformat(fields["date"]).isoformat()
-        if not isinstance(fields.get("text"), str) or not fields["text"].strip() or len(fields["text"]) > 5000:
+        if not isinstance(fields.get("text", ""), str) or len(fields.get("text", "")) > 5000:
             raise ValueError("Введите текст до 5000 символов")
+        if not isinstance(fields.get("title"), str):
+            raise ValueError("Введите название до 512 символов")
+        fields["title"], fields["text"] = _content(fields["title"], fields.get("text", ""))
     if not isinstance(fields.get("title"), str) or not fields["title"].strip() or len(fields["title"]) > 512:
         raise ValueError("Введите название до 512 символов")
     if len(fields.get("description") or "") > 5000:

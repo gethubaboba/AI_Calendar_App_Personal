@@ -192,7 +192,7 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
     }
     suspend fun records(note: Boolean): List<Entry> = JSONArray(request(if (note) "notes" else "events")).rows {
         Entry(note,it.getInt("id"),it.field("title"),it.field(if(note) "text" else "description"),it.field("date"),
-            it.field("type"),it.field(if(note) "time" else "start_time").take(5),it.field("end_time").take(5),it.field("link"))
+            it.field("type"),it.field(if(note) "time" else "start_time").take(5),it.field("end_time").take(5),it.field("link"),it.field("category_name"),it.field("category_color"))
     }
     suspend fun save(entry: Entry) {
         entry.validate()
@@ -201,12 +201,19 @@ class CalendarApi(private val vault: Credentials, private val transport: ApiTran
         if (entry.note) { body.put("text",entry.text.trim()); optional("note_date",entry.date); optional("time",entry.start) }
         else {
             body.put("date",entry.date).put("type",entry.type)
+            val category = entry.category()
+            body.put("category_name",category.name).put("category_color",category.color)
             optional("description",entry.text); optional("start_time",entry.start); optional("end_time",entry.end); optional("link",entry.link)
         }
         val collection = if(entry.note) "notes" else "events"
         if(entry.id == 0) request(collection,"POST",body) else request(collection + "/" + entry.id,"PUT",body)
     }
     suspend fun delete(entry: Entry) { request((if(entry.note) "notes/" else "events/") + entry.id,"DELETE") }
+    suspend fun categories() = JSONArray(request("categories")).rows { Category(it.getString("name"),it.getString("color")) }
+    suspend fun createCategory(name: String, color: String): Category {
+        val data=JSONObject(request("categories","POST",JSONObject().put("name",name.trim()).put("color",color)))
+        return Category(data.getString("name"),data.getString("color"))
+    }
     suspend fun notices() = JSONArray(request("notifications?today=" + LocalDate.now())).rows {
         Notice(it.getInt("id"),it.getString("message"),it.getBoolean("is_read"))
     }
