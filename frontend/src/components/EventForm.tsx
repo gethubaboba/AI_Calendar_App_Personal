@@ -2,6 +2,7 @@
 
 import { apiFetchCategories, apiCreateCategory } from '@/lib/api';
 import { CATEGORY_COLORS, DEFAULT_CATEGORIES, eventCategory, type Category } from '@/lib/categories';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { calendarDate } from '@/lib/calendarDate';
 
 import { useState, useEffect } from 'react';
@@ -61,6 +62,7 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
   }, [event]);
 
   const [saving, setSaving] = useState(false);
+  const dialogRef = useDialogFocus(true, onClose, saving);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || !categoriesReady || newCategory) return;
@@ -94,7 +96,7 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
 
   return (
     <div className="mobile-dialog fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-md">
         {/* Шапка */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h2 id="record-form-title" className="font-semibold text-slate-800">
@@ -135,8 +137,9 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
 
           {/* Название */}
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Название *</label>
+            <label htmlFor="event-title" className="block text-sm font-medium text-slate-700 mb-1">Название *</label>
             <input
+              id="event-title"
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder="Например: Встреча с командой"
@@ -146,8 +149,9 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
 
           {/* Описание */}
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Описание</label>
+            <label htmlFor="event-description" className="block text-sm font-medium text-slate-700 mb-1">Описание</label>
             <textarea
+              id="event-description"
               value={description}
               onChange={e => setDesc(e.target.value)}
               placeholder="Дополнительные детали..."
@@ -159,28 +163,31 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
           {/* Дата + время */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Дата *</label>
+              <label htmlFor="event-date" className="block text-sm font-medium text-slate-700 mb-1">Дата *</label>
               <input
-                type="date"
+                id="event-date"
+              type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
                 className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Начало</label>
+              <label htmlFor="event-start" className="block text-sm font-medium text-slate-700 mb-1">Начало</label>
               <input
                 type="time"
-                value={startTime}
+                id="event-start"
+              value={startTime}
                 onChange={e => setStart(e.target.value)}
                 className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Конец</label>
+              <label htmlFor="event-end" className="block text-sm font-medium text-slate-700 mb-1">Конец</label>
               <input
                 type="time"
-                value={endTime}
+                id="event-end"
+              value={endTime}
                 onChange={e => setEnd(e.target.value)}
                 className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
               />
@@ -189,8 +196,9 @@ export default function EventForm({ initialDate, event, onSave, onClose }: Event
 
           {/* Ссылка */}
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Ссылка</label>
+            <label htmlFor="event-link" className="block text-sm font-medium text-slate-700 mb-1">Ссылка</label>
             <input
+              id="event-link"
               type="url"
               value={link}
               onChange={e => setLink(e.target.value)}

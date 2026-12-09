@@ -7,6 +7,30 @@ on:
     paths: ['qa/labs79/**', 'frontend/**', 'backend/**', '.github/workflows/labs79.yml']
 permissions: {contents: read}
 jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '25'}
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android tests and lint before packaging
+        working-directory: android
+        run: bash gradlew :app:testDebugUnitTest :app:lintDebug :app:lintDemo --console=plain
+      - name: Package verified Android clients
+        working-directory: android
+        run: bash gradlew :app:assembleDebug :app:assembleDemo --console=plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: labs79-android-results
+          path: |
+            android/app/build/test-results
+            android/app/build/reports
+            android/app/build/outputs/apk/demo/*.apk
+          retention-days: 7
   quality:
     runs-on: ubuntu-latest
     services:
@@ -59,7 +83,28 @@ jobs:
           docker compose -f compose.yml -f compose.browser.yml build browsers
       - name: Browser and HTTP tests
         working-directory: qa/labs79
-        run: docker compose -f compose.yml -f compose.browser.yml run --rm browsers npx playwright test tests/regression.spec.cjs
+        run: docker compose -f compose.yml -f compose.browser.yml run --rm browsers npx playwright test --update-snapshots
+      - name: Official MCP Inspector and mobile Lighthouse
+        working-directory: qa/labs79
+        run: |
+          docker compose -f compose.yml -f compose.browser.yml run --rm browsers node scripts/check-mcp.cjs
+          docker compose -f compose.yml -f compose.browser.yml run --rm browsers sh scripts/audit-site.sh
+      - name: Nu HTML validation
+        working-directory: qa/labs79
+        run: node scripts/check-html.cjs
+      - name: API load smoke thresholds
+        working-directory: qa/labs79
+        run: >-
+          docker run --rm --network calendar-labs79_default --user 0
+          --mount "type=bind,source=${{ github.workspace }}/qa/labs79/load,target=/scripts,readonly"
+          --mount "type=bind,source=${{ github.workspace }}/qa/labs79/artifacts,target=/artifacts"
+          grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /scripts/events.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: labs79-linux-visual-baselines
+          path: qa/labs79/tests/visual.spec.cjs-snapshots/*-linux.png
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: labs79-quality-results, path: qa/labs79/artifacts, retention-days: 7}

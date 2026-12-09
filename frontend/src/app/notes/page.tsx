@@ -1,4 +1,5 @@
 'use client';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -20,6 +21,7 @@ export default function NotesPage() {
   const [formText, setFormText] = useState('');
   const [formDate, setFormDate] = useState('');
   const [formTime, setFormTime] = useState('');
+  const noteDialogRef = useDialogFocus(showForm, () => setShowForm(false), saving);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
@@ -172,7 +174,7 @@ export default function NotesPage() {
 
       {showForm && (
         <div className="mobile-dialog fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+          <div ref={noteDialogRef} role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-md">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h2 id="record-form-title" className="font-semibold text-slate-800">{editingNote ? 'Редактировать заметку' : 'Новая заметка'}</h2>
               <button aria-label="Закрыть" disabled={saving} onClick={() => setShowForm(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">
@@ -183,18 +185,18 @@ export default function NotesPage() {
             </div>
             <div className="p-6 flex flex-col gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Название</label>
-                <input value={formTitle} onChange={e => setFormTitle(e.target.value)} placeholder="Название заметки"
+                <label htmlFor="note-title" className="block text-sm font-medium text-slate-700 mb-1">Название</label>
+                <input id="note-title" value={formTitle} onChange={e => setFormTitle(e.target.value)} placeholder="Название заметки"
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Описание (необязательно)</label>
-                <textarea value={formText} onChange={e => setFormText(e.target.value)} placeholder="Дополнительные детали..." rows={5}
+                <label htmlFor="note-description" className="block text-sm font-medium text-slate-700 mb-1">Описание (необязательно)</label>
+                <textarea id="note-description" value={formText} onChange={e => setFormText(e.target.value)} placeholder="Дополнительные детали..." rows={5}
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"/>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Дата (необязательно)</label>
-                <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
+                <label htmlFor="note-date" className="block text-sm font-medium text-slate-700 mb-1">Дата (необязательно)</label>
+                <input id="note-date" type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
                   className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"/>
               </div>
               {saveError && <p role="alert" className="text-sm text-red-600">{saveError}</p>}

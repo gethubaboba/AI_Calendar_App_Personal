@@ -1,4 +1,5 @@
 'use client';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { eventCategory, categoryStyle, SIMPLE_NOTE_COLOR } from '@/lib/categories';
 
 import { calendarDate } from '@/lib/calendarDate';
@@ -175,6 +176,7 @@ export default function DashboardPage() {
     router.push('/auth');
   };
 
+  const noteDialogRef = useDialogFocus(showNoteForm, () => setShowNoteForm(false), noteSaving);
   const selectedDateLabel = selectedDate === calendarDate(today)
     ? 'Сегодня'
     : new Date(selectedDate + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
@@ -190,8 +192,9 @@ export default function DashboardPage() {
 
       <main className={`flex flex-col ${view === 'day' ? '' : 'lg:flex-row'} flex-1 gap-4 sm:gap-6 px-3 sm:px-6 py-4 sm:py-5 overflow-hidden`}>
 
+        <h1 className="sr-only">Календарь</h1>
         {/* Левая панель — календарь */}
-        <section className={`${view === 'day' ? '' : 'flex-1'} bg-white rounded-2xl shadow-sm p-3 sm:p-5 flex flex-col min-w-0`}>
+        <section className={`${view === 'day' ? '' : 'flex-1'} calendar-month-surface bg-white rounded-2xl shadow-sm p-3 sm:p-5 flex flex-col min-w-0`}>
           {/* Панель навигации */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 sm:mb-5 gap-2">
             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 justify-between">
@@ -364,7 +367,7 @@ export default function DashboardPage() {
       {/* Быстрая заметка */}
       {showNoteForm && (
         <div className="mobile-dialog fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+          <div ref={noteDialogRef} role="dialog" aria-modal="true" aria-labelledby="record-form-title" className="bg-white rounded-2xl shadow-xl w-full max-w-sm">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h2 id="record-form-title" className="font-semibold text-slate-800 text-sm">Быстрая заметка</h2>
@@ -378,13 +381,13 @@ export default function DashboardPage() {
             </div>
             <div className="p-5 flex flex-col gap-3">
               <input
-                value={noteTitle}
+                aria-label="Название заметки" value={noteTitle}
                 onChange={e => setNoteTitle(e.target.value)}
                 placeholder="Название (необязательно)"
                 className="w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
               />
               <textarea
-                value={noteText}
+                aria-label="Описание заметки" value={noteText}
                 onChange={e => setNoteText(e.target.value)}
                 placeholder="Описание (необязательно)"
                 rows={4}

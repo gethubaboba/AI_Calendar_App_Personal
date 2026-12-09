@@ -49,7 +49,8 @@ export default function WeekView({ currentDate, events, selectedDate, onSelectDa
         return (
           <button
             key={dateStr}
-            aria-label={dateStr}
+            aria-label={`${WEEKDAYS[i]} ${day.getDate()} — ${dateStr}`}
+            data-date={dateStr}
               aria-pressed={isSelected}
               onClick={() => onSelectDate(dateStr)}
             className={`text-left flex gap-2 sm:gap-4 p-2 sm:p-3 rounded-xl cursor-pointer transition-all border ${

@@ -54,7 +54,7 @@ export default function MonthView({ currentDate, events, selectedDate, onSelectD
       </div>
 
       {/* Сетка дней */}
-      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+      <div className="calendar-month-grid grid grid-cols-7 gap-0.5 sm:gap-1">
         {cells.map((day, i) => {
           if (!day) return <div key={i} />;
           const dateStr   = fmt(day);
@@ -65,7 +65,8 @@ export default function MonthView({ currentDate, events, selectedDate, onSelectD
           return (
             <button
               key={dateStr}
-              aria-label={dateStr}
+              aria-label={`${day} — ${dateStr}`}
+              data-date={dateStr}
               aria-pressed={isSelected}
               onClick={() => onSelectDate(dateStr)}
               className={`min-h-[44px] sm:min-h-[64px] lg:min-h-[72px] p-1 sm:p-1.5 rounded-lg sm:rounded-xl cursor-pointer transition-all border ${
