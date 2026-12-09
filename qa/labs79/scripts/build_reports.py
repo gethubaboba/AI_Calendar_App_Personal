@@ -11,7 +11,7 @@ from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / 'output/labs-7-9'
+OUT = ROOT / 'output/labs-7-9-2026-12-09'
 TMP = ROOT / 'tmp/labs-7-9'
 FIG = TMP / 'figures'
 ART = ROOT / 'qa/labs79/artifacts'
@@ -226,6 +226,7 @@ class Report:
     def link(self,label,url):
         p=self.d.add_paragraph();hyp=OxmlElement('w:hyperlink');hyp.set(qn('r:id'),p.part.relate_to(url,RT.HYPERLINK,is_external=True));r=OxmlElement('w:r');rp=OxmlElement('w:rPr');col=OxmlElement('w:color');col.set(qn('w:val'),'155E75');rp.append(col);r.append(rp);txt=OxmlElement('w:t');txt.text=label;r.append(txt);hyp.append(r);p._p.append(hyp)
     def sources(self,n):
+        source_start=len(self.d.paragraphs)
         self.h('Источники и материалы')
         spec={7:'ПЧМИ ЛабРабота7 2024-2025.pdf, с. 2–3',8:'ПЧМИ ЛабРабота8 2026-2027.pdf, с. 3–6',9:'ПЧМИ ЛабРабота9 2026-2027.pdf, с. 3–9'}[n]
         self.p('[1] '+spec+'. Исходный файл предоставлен в папке ПЧМИ.')
@@ -243,6 +244,9 @@ class Report:
             self.link('[7] Grafana k6: пороги успешности','https://grafana.com/docs/k6/latest/using-k6/thresholds/')
             self.link('[8] Nu Html Checker: локальный валидатор','https://github.com/validator/validator')
             self.link('[9] Bandit: настройки статического анализа','https://bandit.readthedocs.io/en/latest/config.html')
+        if n==9:
+            for p in self.d.paragraphs[source_start+1:]:
+                p.paragraph_format.space_after=Pt(2)
     def save(self):
         p=OUT/f'ПЧМИ_ЛР{self.n}_Шибитов.docx';self.d.save(p);return p
 
@@ -331,7 +335,7 @@ R7.table(['Коммит/изменения','Авторство и вклад'],
  ('e071191','Nikolay: управление аккаунтом, подтверждение почты, темы, Android-напоминания.'),
  ('327f7e0','Nikolay: документация выпуска и корректировка мобильной формы заметки.'),
  ('d23a5a9','Nikolay: категории, короткие заметки и мобильные уведомления, выпуск 2.1.'),
- ('Текущая локальная итерация','Шибитов Николай при помощи AI-ассистента: тестовая инфраструктура, три подтверждённых исправления доступности, отчёты. Коммит не создан.'),
+ ('Лабораторная ветка','Шибитов Николай при помощи AI-ассистента: тестовая инфраструктура, доступность и отчёты. f7be1f4 — воспроизведение дефектов; 30ba2e0 — сравнение принятых Linux-эталонов.'),
  ],[1.6,5.1])
 R7.h('8 Вывод')
 R7.p('Серверная часть ЛР7 реализована на выбранном стеке и обслуживает оба клиента. Проверки подтверждают основные CRUD-контракты, валидацию, фильтр дат и изоляцию владельцев. Добавленные инструменты дают воспроизводимый локальный контроль качества без изменения рабочего окружения. Новый CI проверен в отдельной ветке по разрешению пользователя; основная ветка и рабочие данные сохранены.')
@@ -392,7 +396,7 @@ R8.table(['Проверка','Фактический результат','Огр
  ('Контраст','Белая надпись на primary-кнопке: прежние 2,53:1 устранены','axe проверяет выбранные экраны, не все комбинации цвета'),
  ('axe WCAG AA','0 нарушений на auth/dashboard/notes в проверенных профилях','Автоматическая проверка не заменяет тест со скринридером'),
  ('Nu Html Checker','0 ошибок, 103 информационных сообщения в статическом экспорте','Info относится к JSX-записи пустых HTML-элементов'),
- ('Lighthouse mobile, /auth','Performance 100; Accessibility 100; Best Practices 96','Один локальный замер страницы входа, не среднее по всему сайту'),
+ ('Lighthouse mobile, /auth','Локальный замер 6 декабря: 100 / 100 / 96','Свежие показатели CI 9 декабря приведены в дополнении; это одна страница, не среднее по сайту'),
  ],[1.5,2.8,2.4])
 R8.p('Добавлены :focus-visible, общие цветовые переменные, clamp() для заголовков и prefers-reduced-motion. Собственная страница not-found устраняет ошибки, найденные валидатором в стандартном Next.js error page: повторный title и встроенные style-правила. Функции календаря и схема данных при этих изменениях не менялись.')
 R8.h('8 Макеты, инструменты ИИ и личный вклад')
@@ -518,14 +522,14 @@ R9.table(['Набор / метрика','Результат','Контекст']
  ('Android JVM','Существующий набор 6 тестов','Правила дат/интервалов и восстановления'),
  ('Покрытие критичных Python-модулей','428 / 447 строк = 95,75%','Не покрытие всего frontend или всего репозитория'),
  ('Bandit','0 medium/high; 3 low','Контекстный анализ приведён ниже'),
- ('HTML / Lighthouse','Nu: 0 ошибок; mobile auth: 100 / 100 / 96','Lighthouse: Performance / Accessibility / Best Practices'),
+ ('HTML / Lighthouse','Nu: 0 ошибок; local auth 6 декабря: 100 / 100 / 96','Свежий CI: дополнение от 9 декабря; Performance / Accessibility / Best Practices'),
  ],[1.75,2.5,2.45])
 R9.table(['Критичный модуль','Покрыто / всего','Покрытие'],[(name,f"{x['covered_lines']} / {x['num_statements']}",f"{x['percent_covered']:.2f}%") for name,x in S['critical_modules'].items()],[3.1,1.8,1.8])
 R9.p('Bandit low-находки: B105 в auth.py — строка запрещённого default key, который код отклоняет при запуске; B404/B603 в reset_mail.py — импорт и фиксированный subprocess для почты. Они не объявлены доказанными эксплуатируемыми уязвимостями и не удалены из отчёта. Порог medium/high пройден. Coverage — измерение исполняемых строк пяти выбранных модулей, не branch coverage и не оценка качества каждого утверждения.')
 R9.h('9 Нагрузка, визуальная регрессия и нестабильность')
 k=S['k6'];R9.table(['Параметр k6','Фактическое значение'],[
  ('Сценарий','3 виртуальных пользователя, 10 секунд, GET /api/events с токеном тестового владельца'),
- ('Запросы',f"{k['http_reqs']['count']} HTTP-запросов, включая регистрацию в setup; 4151 итерация чтения"),
+ ('Запросы',f"{k['http_reqs']['count']} HTTP-запросов, включая регистрацию в setup; {k['http_reqs']['count']-1} итераций чтения"),
  ('Ошибки и checks','http_req_failed = 0%; checks = 100%'),
  ('Задержка',f"p95 = {k['http_req_duration']['p(95)']:.2f} мс; средняя = {k['http_req_duration']['avg']:.2f} мс"),
  ('Пороги','Ошибки <1%, p95 <500 мс, checks=100%; все выполнены'),

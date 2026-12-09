@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-09",
+  "base_commit": "d23a5a9",
+  "tested_commit": "30ba2e06e89d736824420c86c66efd9597d808f2",
+  "branch": "codex/labs79-completion",
+  "deployment": false,
+  "red_url": "https://github.com/gethubaboba/AI_Calendar_App_Personal/actions/runs/48290312602",
+  "green_url": "https://github.com/gethubaboba/AI_Calendar_App_Personal/actions/runs/48293870142",
+  "windows": {
+    "startTime": "2026-12-09T11:31:28.573Z",
+    "duration": 51788.791000000005,
+    "expected": 149,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "linux": {
+    "startTime": "2026-12-09T11:44:06.340Z",
+    "duration": 101235.28099999999,
+    "expected": 147,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "mcp": "Inspector 1.0.8: 5 проверок; чтение PostgreSQL, предпросмотр без записи, подтверждение и отказ повтора",
+  "android": "6 JVM-тестов, lint Debug/Demo и assemble Debug/Demo успешно; установка на телефон не выполнялась",
+  "quality": "63 backend, 18 frontend API; критичные модули 95,75%; Bandit medium/high = 0; Nu ошибок = 0; Lighthouse 98/100/100; k6 пороги выполнены",
+  "lighthouse": {
+    "performance": 98,
+    "accessibility": 100,
+    "best-practices": 100
+  },
+  "k6_p95_ms": 10.6956559,
+  "k6_requests": 3799,
+  "red_failures": 9,
+  "linux_baselines": "evidence/visual-baselines.md",
+  "local_browser_container": "Not completed: local registry TLS timeout. Linux container matrix verified in GitHub CI.",
+  "limits": [
+    "No deployment or production database migration",
+    "No new physical-phone test",
+    "No real LLM semantic evaluation",
+    "No new user study or full manual WCAG audit"
+  ],
+  "artifact_digests": {
+    "labs79-quality-results": "sha256:3646f905045d335de7ec0b109d936d9169f471a2448581ee624c62e978b59ccb",
+    "labs79-linux-visual-baselines": "sha256:924fb5de6848c6539cd8f62cc97eb57c2fbb42502e4c85ebd6a76903a3b311d9",
+    "labs79-android-results": "sha256:1616250323032bb3af95479f5864c91aa75f98f66b70d2485c6006eb259f2e7a"
+  }
+}
