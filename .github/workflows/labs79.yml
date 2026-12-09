@@ -1,0 +1,68 @@
+name: Labs 7-9 quality and isolated browser tests
+on:
+  workflow_dispatch:
+  push:
+    paths: ['qa/labs79/**', 'frontend/**', 'backend/**', '.github/workflows/labs79.yml']
+  pull_request:
+    paths: ['qa/labs79/**', 'frontend/**', 'backend/**', '.github/workflows/labs79.yml']
+permissions: {contents: read}
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: qa, POSTGRES_PASSWORD: disposable-qa-only, POSTGRES_DB: labs79ci}
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U qa -d labs79ci" --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://qa:disposable-qa-only@localhost:5432/labs79ci
+      MFA_TEST_DATABASE_URL: postgresql://qa:disposable-qa-only@localhost:5432/labs79ci
+      RESET_TEST_DATABASE_URL: postgresql://qa:disposable-qa-only@localhost:5432/labs79ci
+      AGENT_TEST_DATABASE_URL: postgresql://qa:disposable-qa-only@localhost:5432/labs79ci
+      SECRET_KEY: isolated-labs79-ci-signing-key-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24'}
+      - name: Python quality gates before packaging
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt -c requirements.lock
+          pip install coverage bandit
+          bandit -ll -r routers services auth.py main.py models.py db.py password_policy.py public_proxy.py
+          alembic upgrade head
+          coverage run -m unittest discover -v
+          coverage report --include='routers/events.py,routers/notes.py,services/agent_changes.py,schemas.py,password_policy.py' --fail-under=60
+          mkdir -p ../qa/labs79/artifacts
+          coverage xml -o ../qa/labs79/artifacts/coverage.xml
+      - name: Frontend checks before static build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npx tsc --noEmit
+      - name: Build isolated static site
+        working-directory: frontend
+        env: {PAGES_BUILD: '1', NEXT_PUBLIC_API_URL: 'https://qa.invalid'}
+        run: |
+          npx next build --webpack
+          mkdir -p ../qa/labs79/site
+          cp -a out/. ../qa/labs79/site/
+      - name: Isolated application and container browsers
+        run: |
+          docker compose -f qa/labs79/compose.yml up -d --build --wait --wait-timeout 120
+          cd qa/labs79
+          npm ci
+          docker compose -f compose.yml -f compose.browser.yml build browsers
+      - name: Browser and HTTP tests
+        working-directory: qa/labs79
+        run: docker compose -f compose.yml -f compose.browser.yml run --rm browsers npx playwright test tests/regression.spec.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: labs79-quality-results, path: qa/labs79/artifacts, retention-days: 7}
+      - name: Stop isolated containers
+        if: always()
+        run: docker compose -f qa/labs79/compose.yml down

@@ -1,0 +1,2 @@
+FROM calendar-labs79-api:local
+RUN pip install --no-cache-dir coverage bandit

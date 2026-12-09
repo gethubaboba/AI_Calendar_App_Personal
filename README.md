@@ -1,5 +1,9 @@
 # Умный Календарь
 
+[![Лабораторные 7–9: проверки](https://github.com/gethubaboba/AI_Calendar_App_Personal/actions/workflows/labs79.yml/badge.svg?branch=codex%2Flabs79-completion)](https://github.com/gethubaboba/AI_Calendar_App_Personal/actions/workflows/labs79.yml)
+
+Изолированный набор проверок лабораторных 7–9: [установка, запуск, браузеры Docker, отчёты и MCP Inspector](qa/labs79/README.md). Эта ветка не публикует приложение.
+
 Веб-клиент на Next.js, Android на Kotlin/Compose, REST API на FastAPI и PostgreSQL. Регистрация по уникальному логину и паролю; подтверждённую почту можно привязать в аккаунте и использовать для входа. Доступны календарь, заметки со временем и аналитика.
 
 Обновление 6 декабря: [категории, короткие заметки и Android 2.1 (5)](docs/categories_2026-12-06.md). API требует миграцию 0007.

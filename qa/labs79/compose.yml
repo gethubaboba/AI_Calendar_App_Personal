@@ -1,0 +1,32 @@
+name: calendar-labs79
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qa
+      POSTGRES_PASSWORD: disposable-qa-only
+      POSTGRES_DB: labs79
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U qa -d labs79"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  api:
+    image: calendar-labs79-api:local
+    build: {context: ../../backend}
+    environment:
+      DATABASE_URL: postgresql://qa:disposable-qa-only@db:5432/labs79
+      SECRET_KEY: isolated-labs79-signing-key-not-for-production
+      CORS_ORIGINS: http://127.0.0.1:18030,http://localhost:18030
+      AGENT_MODEL_BASE_URL: ''
+      SMTP_HOST: ''
+    command: [sh, -c, "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
+    ports: ['127.0.0.1:18080:8000']
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

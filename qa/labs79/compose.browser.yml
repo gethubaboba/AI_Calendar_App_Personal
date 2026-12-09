@@ -1,0 +1,16 @@
+services:
+  browsers:
+    image: calendar-labs79-browsers:local
+    build:
+      context: .
+      dockerfile: Dockerfile.browser
+    init: true
+    shm_size: 1gb
+    environment:
+      CI: '1'
+      QA_DOCKER: '1'
+      QA_API_URL: http://api:8000
+    volumes:
+      - ./artifacts/docker:/qa/artifacts
+    depends_on:
+      api: {condition: service_healthy}

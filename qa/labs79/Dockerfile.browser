@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/playwright:v1.65.2-noble
+WORKDIR /qa
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+ENV CI=1 QA_DOCKER=1 QA_API_URL=http://api:8000
+CMD ["npx", "playwright", "test"]
