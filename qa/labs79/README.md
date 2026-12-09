@@ -45,7 +45,7 @@ POM-классы в `pages/` выполняют действия и читают
 
 ## Снимки, доступность и качество
 
-Сначала вручную проверить снимки и только затем принять новую базу: `npx playwright test tests/visual.spec.cjs --update-snapshots`. Обычный прогон сравнивает с сохранённой базой. Базы зависят от ОС; текущие относятся к Windows. Linux CI не подменяет их и исключает VIS01 до создания отдельно проверенной Linux-базы. Диапазон 320–1920 проверяется отдельным SHOT01; это не визуальные эталоны.
+Сначала вручную проверить снимки и только затем принять новую базу: `npx playwright test tests/visual.spec.cjs --update-snapshots`. Обычный прогон сравнивает с сохранённой базой. Базы зависят от ОС: Windows и Linux хранятся отдельно. Linux-кандидаты получены отдельным явным прогоном и просмотрены; происхождение и SHA-256 находятся в `evidence/visual-baselines.md`. VIS01 включён в обычный CI без обновления снимков. Диапазон 320–1920 проверяется отдельным SHOT01; это не визуальные эталоны.
 
 Lighthouse: запустить `node scripts/serve.cjs`, затем в другом терминале `node scripts/lighthouse.mjs`. Проверяется мобильная страница входа; показатели не распространяются автоматически на закрытые страницы.
 
@@ -57,4 +57,21 @@ Coverage/Bandit: отдельный `Dockerfile.python`, который стро
 
 Готовые команды из корня: `./qa/labs79/scripts/check-html.ps1`, `./qa/labs79/scripts/run-python-checks.ps1`, `./qa/labs79/scripts/run-load.ps1`. Python-проверки создают отдельную случайно именованную БД внутри QA-контейнера, используют её только для тестов и удаляют именно эту базу после окончания. Bandit сохраняет все находки и отдельно отклоняет medium/high. Повторный запуск перезапишет соответствующие результаты в artifacts; итоговые материалы текущего прогона сохранены в архиве отчётов.
 
-Новый workflow `.github/workflows/labs79.yml` подготовлен локально. Он не опубликован и не запускался в GitHub в этой итерации. Существующие workflow проекта и онлайн-версия сохранены. Отрицательные и успешные результаты новых регрессионных тестов приложены как локальные отчёты.
+Workflow `.github/workflows/labs79.yml` опубликован в отдельной ветке `codex/labs79-completion` по разрешению пользователя. Он не делает деплой. [Красный CI](https://github.com/gethubaboba/AI_Calendar_App_Personal/actions/runs/48290312602) обнаруживает три реальных дефекта базового выпуска на трёх профилях (9 отказов). Следующие коммиты исправляют их; ссылки и результаты последнего полного прогона фиксируются в `evidence/completion-2026-12-09.json` и `docs/labs79-completion.md`. Существующие workflow и основная ветка не менялись.
+
+## Браузеры в Docker и официальный MCP Inspector
+
+Из корня после `build-site.ps1`: `./qa/labs79/scripts/run-browser-docker.ps1`. Он собирает официальный образ Playwright 1.65.2 noble с закреплёнными QA-зависимостями и запускает всю матрицу внутри сети `calendar-labs79_default`. `compose.browser.yml` добавляется к основному QA compose. Требуется свободный 1 GB shared memory для браузеров; host networking и рабочие контейнеры не используются. Результаты отделены от хостовых: `qa/labs79/artifacts/docker/html/index.html`.
+
+Из `qa/labs79` при готовом QA-образе:
+
+```powershell
+docker compose -f compose.yml -f compose.browser.yml run --rm browsers
+docker compose -f compose.yml -f compose.browser.yml run --rm browsers node scripts/check-mcp.cjs
+docker compose -f compose.yml -f compose.browser.yml run --rm browsers sh scripts/audit-site.sh
+node scripts/check-html.cjs
+```
+
+`check-mcp.cjs` использует CLI-ядро официального Inspector, создаёт отдельного пользователя и событие, читает его через MCP и проверяет предпросмотр/подтверждение/запрет повторного применения. Вывод JWT редактируется до сохранения. Реальная LLM для проверки транспорта и инструментов не нужна. Inspector 1.0.8 закреплён для совместимости с текущей Node.js; ветка 1.x получает исправления безопасности до 01.01.2027, затем инструмент необходимо обновить вместе с Node.js. CLI запускается в Linux, чтобы обойти ошибку оболочки Inspector на Windows/Node 24.15.
+
+`QA_DOCKER=1` разрешает ровно `http://api:8000`; произвольный сервер по-прежнему отвергается. `QA_ARTIFACTS=artifacts/windows-2026-12-09` отделяет новый хостовый прогон; значение ограничено подкаталогами artifacts. В CI один retry, но число flaky проверяется по JSON; повтор не означает исправление дефекта. Android job сначала выполняет 6 JVM-тестов и lint, затем упаковывает debug/demo APK. Backend Bandit/coverage и frontend tests/TypeScript также предшествуют упаковке.

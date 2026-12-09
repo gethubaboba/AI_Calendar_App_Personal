@@ -83,7 +83,7 @@ jobs:
           docker compose -f compose.yml -f compose.browser.yml build browsers
       - name: Browser and HTTP tests
         working-directory: qa/labs79
-        run: docker compose -f compose.yml -f compose.browser.yml run --rm browsers npx playwright test --update-snapshots
+        run: docker compose -f compose.yml -f compose.browser.yml run --rm browsers
       - name: Official MCP Inspector and mobile Lighthouse
         working-directory: qa/labs79
         run: |
