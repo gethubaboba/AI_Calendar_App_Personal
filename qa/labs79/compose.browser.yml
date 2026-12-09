@@ -12,5 +12,6 @@ services:
       QA_API_URL: http://api:8000
     volumes:
       - ./artifacts/docker:/qa/artifacts
+      - ./tests/visual.spec.cjs-snapshots:/qa/tests/visual.spec.cjs-snapshots
     depends_on:
       api: {condition: service_healthy}
